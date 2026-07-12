@@ -1,0 +1,75 @@
+/**
+ * EveryMetical — variables.css
+ * Design tokens. Fonte única da verdade para cor, tipografia e espaçamento.
+ * Nenhum outro ficheiro CSS deve usar valores soltos (hex, px) fora daqui.
+ */
+
+:root {
+  /* Cor principal */
+  --cor-verde: #16A34A;
+
+  /* Tema claro (padrão) */
+  --cor-fundo: #F8FAFC;
+  --cor-cartao: #FFFFFF;
+  --cor-texto-principal: #111827;
+  --cor-texto-secundario: #6B7280;
+  --cor-borda: #E5E7EB;
+
+  /* Estados */
+  --cor-positivo: #16A34A;
+  --cor-alerta: #F97316;
+  --cor-negativo: #EF4444;
+  --cor-info: #3B82F6;
+
+  /* Tipografia */
+  --fonte-principal: 'Inter', system-ui, -apple-system, sans-serif;
+
+  --tamanho-valor-principal: 30px;
+  --peso-valor-principal: 700;
+
+  --tamanho-titulo-ecra: 23px;
+  --peso-titulo-ecra: 700;
+
+  --tamanho-titulo-secao: 18px;
+  --peso-titulo-secao: 700;
+
+  --tamanho-titulo-cartao: 15px;
+  --peso-titulo-cartao: 600;
+
+  --tamanho-texto-normal: 14px;
+  --peso-texto-normal: 400;
+
+  --tamanho-texto-secundario: 12px;
+  --peso-texto-secundario: 500;
+
+  /* Espaçamento (base 4px) */
+  --espaco-1: 4px;
+  --espaco-2: 8px;
+  --espaco-3: 12px;
+  --espaco-4: 16px;
+  --espaco-6: 24px;
+
+  --margem-lateral: 16px;
+  --margem-lateral-pequena: 12px;
+
+  /* Componentes */
+  --altura-botao: 48px;
+  --altura-botao-principal: 52px;
+  --altura-campo-formulario: 46px;
+  --altura-barra-navegacao: 64px;
+  --tamanho-botao-fab: 52px;
+
+  --raio-borda-cartao: 12px;
+  --raio-borda-botao: 10px;
+
+  --largura-minima-suportada: 320px;
+}
+
+[data-tema="escuro"] {
+  --cor-fundo: #0B0D10;
+  --cor-superficie: #15181E;
+  --cor-cartao: #1C2028;
+  --cor-texto-principal: #F9FAFB;
+  --cor-texto-secundario: #9CA3AF;
+  --cor-borda: #2D333D;
+}

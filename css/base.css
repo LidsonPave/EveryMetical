@@ -1,0 +1,88 @@
+/**
+ * EveryMetical — base.css
+ * Reset mínimo + tipografia base. Mobile-first, 320px como largura mínima.
+ */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  font-family: var(--fonte-principal);
+  font-size: var(--tamanho-texto-normal);
+  font-weight: var(--peso-texto-normal);
+  color: var(--cor-texto-principal);
+  background-color: var(--cor-fundo);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden; /* nunca scroll horizontal (Doc 5) */
+  min-width: 320px;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+ul, ol {
+  list-style: none;
+}
+
+img, svg {
+  display: block;
+  max-width: 100%;
+}
+
+/* Hierarquia tipográfica (Doc 5) */
+
+.valor-principal {
+  font-size: var(--tamanho-valor-principal);
+  font-weight: var(--peso-valor-principal);
+  line-height: 1.2;
+}
+
+.titulo-ecra {
+  font-size: var(--tamanho-titulo-ecra);
+  font-weight: var(--peso-titulo-ecra);
+}
+
+.titulo-secao {
+  font-size: var(--tamanho-titulo-secao);
+  font-weight: var(--peso-titulo-secao);
+}
+
+.titulo-cartao {
+  font-size: var(--tamanho-titulo-cartao);
+  font-weight: var(--peso-titulo-cartao);
+}
+
+.texto-secundario {
+  font-size: var(--tamanho-texto-secundario);
+  font-weight: var(--peso-texto-secundario);
+  color: var(--cor-texto-secundario);
+}
+
+/* Estados de cor (Doc 5, Secção 9) */
+
+.cor-positivo { color: var(--cor-positivo); }
+.cor-alerta   { color: var(--cor-alerta); }
+.cor-negativo { color: var(--cor-negativo); }
+.cor-info     { color: var(--cor-info); }
