@@ -80,6 +80,17 @@ img, svg {
   color: var(--cor-texto-secundario);
 }
 
+.texto-pequeno {
+  font-size: var(--tamanho-texto-pequeno);
+  font-weight: var(--peso-texto-pequeno);
+}
+
+.legenda {
+  font-size: var(--tamanho-legenda);
+  font-weight: var(--peso-legenda);
+  color: var(--cor-texto-secundario);
+}
+
 /* Estados de cor (Doc 5, Secção 9) */
 
 .cor-positivo { color: var(--cor-positivo); }

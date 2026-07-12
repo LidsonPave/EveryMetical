@@ -10,7 +10,7 @@
  * quando uma alteração de CSS/JS/HTML for lançada).
  */
 
-const CACHE_VERSION = 'everymetical-v2';
+const CACHE_VERSION = 'everymetical-v8';
 
 const ARQUIVOS_ESSENCIAIS = [
   './',

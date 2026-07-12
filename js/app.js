@@ -1,19 +1,26 @@
 /**
  * EveryMetical — app.js
- *
- * Ponto de entrada. Regista o Service Worker, inicializa o router e faz
- * um render mínimo por rota — só para provar que router + services +
- * IndexedDB comunicam corretamente. Os ecrãs completos (Doc 5) substituem
- * este render na próxima fase.
+ * Ponto de entrada. Regista o Service Worker, inicializa o router,
+ * monta a barra superior/inferior e delega o conteúdo de cada rota
+ * aos módulos de js/ui/*.js.
  */
 
-import { iniciarRouter, aoMudarRota, obterRotaAtual, navegarPara } from './router.js';
-import { ROTAS, ROTAS_BARRA_NAVEGACAO, APP_NOME } from './config/appConfig.js';
-import { primeiraExecucaoConcluida, definirPerfilInicial } from './services/configuracaoService.js';
-import { calcularSaldoTotal, obterDinheiroSemFuncao } from './services/financeiroService.js';
-import { listarEnvelopes } from './services/envelopeService.js';
-import { obterTodos } from './database/db.js';
-import { STORES } from './database/schema.js';
+import { iniciarRouter, aoMudarRota, obterRotaAtual, navegarPara, abrirModal } from './router.js';
+import { ROTAS, ROTAS_BARRA_NAVEGACAO, APP_NOME, ACOES_RAPIDAS } from './config/appConfig.js';
+import {
+  primeiraExecucaoConcluida,
+  definirPerfilInicial,
+  obterPerfil,
+} from './services/configuracaoService.js';
+import { renderEnvelopes, abrirFormularioNovoEnvelope } from './ui/envelopes.js';
+import { renderInicio } from './ui/dashboard.js';
+import { criarBarraNavegacao } from './components/navbar.js';
+import { criarAppBar, criarAppBarSecundaria } from './components/appbar.js';
+import { criarCampoTexto, criarGrupoOpcoes } from './components/input.js';
+import { criarBotao } from './components/button.js';
+import { abrirBottomSheet, fecharBottomSheet } from './components/bottomSheet.js';
+import { mostrarToast } from './components/toast.js';
+import { abrirFormularioReceita, abrirFormularioDespesa } from './ui/acoesRapidas.js';
 
 const raiz = document.getElementById('app');
 
@@ -24,8 +31,8 @@ function registrarServiceWorker() {
         .register('./service-worker.js')
         .then((registo) => {
           // MODO DESENVOLVIMENTO: assume controlo assim que uma nova versão
-          // for encontrada, para nunca servirmos JS/CSS desatualizados
-          // enquanto trabalhamos. Reverter este comportamento para produção.
+          // for encontrada, para nunca servirmos JS/CSS desatualizados.
+          // Reverter este comportamento para produção.
           registo.addEventListener('updatefound', () => {
             const novoWorker = registo.installing;
             novoWorker?.addEventListener('statechange', () => {
@@ -43,80 +50,63 @@ function registrarServiceWorker() {
   }
 }
 
-async function renderInicio() {
-  const saldoTotal = await calcularSaldoTotal();
-  const semFuncao = await obterDinheiroSemFuncao();
-  const envelopes = await listarEnvelopes();
-  const planeado = envelopes.reduce((soma, e) => soma + e.saldo, 0);
+async function renderOnboarding(container) {
+  const titulo = document.createElement('h1');
+  titulo.className = 'titulo-ecra';
+  titulo.textContent = `Bem-vindo ao ${APP_NOME}`;
 
-  return `
-    <div class="tela">
-      <h1 class="titulo-ecra">${APP_NOME}</h1>
-      <p class="valor-principal">${saldoTotal} MT</p>
-      <p class="texto-secundario">Planeado: ${planeado} MT · Sem função: ${semFuncao} MT</p>
-      <p class="texto-secundario">${envelopes.length} envelope(s) criado(s)</p>
-    </div>
-  `;
+  const descricao = document.createElement('p');
+  descricao.className = 'texto-secundario';
+  descricao.textContent = 'Os envelopes ajudam-te a decidir o destino do teu dinheiro antes de o gastares.';
+
+  const campoNome = criarCampoTexto({ nome: 'nome', rotulo: 'Nome', opcional: true });
+  const grupoTema = criarGrupoOpcoes({
+    nome: 'tema',
+    rotulo: 'Tema',
+    opcoes: [
+      { valor: 'claro', texto: 'Claro' },
+      { valor: 'escuro', texto: 'Escuro' },
+    ],
+    valorSelecionado: 'claro',
+  });
+
+  const botaoComecar = criarBotao({
+    texto: 'Começar',
+    larguraTotal: true,
+    aoClicar: async () => {
+      await definirPerfilInicial({
+        nome: campoNome.input.value,
+        tema: grupoTema.obterValor(),
+      });
+      navegarPara(ROTAS.INICIO);
+    },
+  });
+
+  container.replaceChildren(titulo, descricao, campoNome.elemento, grupoTema.elemento, botaoComecar);
 }
 
-async function renderEnvelopes() {
-  const envelopes = await listarEnvelopes();
-  const itens = envelopes
-    .map((e) => `<li>${e.emoji} ${e.nome} — ${e.saldo} MT (${e.estado})</li>`)
-    .join('');
-  return `
-    <div class="tela">
-      <h1 class="titulo-ecra">Envelopes</h1>
-      <ul>${itens || '<li class="texto-secundario">Nenhum envelope ainda.</li>'}</ul>
-    </div>
-  `;
+async function renderMovimentacoes(container) {
+  const titulo = document.createElement('h1');
+  titulo.className = 'titulo-ecra';
+  titulo.textContent = 'Movimentações';
+
+  const aviso = document.createElement('p');
+  aviso.className = 'texto-secundario';
+  aviso.textContent = 'Ecrã completo ainda por construir.';
+
+  container.replaceChildren(titulo, aviso);
 }
 
-async function renderMovimentacoes() {
-  const movimentacoes = await obterTodos(STORES.MOVIMENTACOES);
-  const itens = movimentacoes
-    .slice()
-    .sort((a, b) => new Date(b.data) - new Date(a.data))
-    .map((m) => `<li>${m.tipo} — ${m.valor} MT — ${m.data}</li>`)
-    .join('');
-  return `
-    <div class="tela">
-      <h1 class="titulo-ecra">Movimentações</h1>
-      <ul>${itens || '<li class="texto-secundario">Nenhuma movimentação ainda.</li>'}</ul>
-    </div>
-  `;
-}
+async function renderRotaSimples(container, texto) {
+  const titulo = document.createElement('h1');
+  titulo.className = 'titulo-ecra';
+  titulo.textContent = texto;
 
-async function renderRotaSimples(titulo) {
-  return `
-    <div class="tela">
-      <h1 class="titulo-ecra">${titulo}</h1>
-      <p class="texto-secundario">Ecrã ainda por construir.</p>
-    </div>
-  `;
-}
+  const aviso = document.createElement('p');
+  aviso.className = 'texto-secundario';
+  aviso.textContent = 'Ecrã ainda por construir.';
 
-async function renderOnboarding() {
-  return `
-    <div class="tela">
-      <h1 class="titulo-ecra">Bem-vindo ao ${APP_NOME}</h1>
-      <p class="texto-secundario">
-        Os envelopes ajudam-te a decidir o destino do teu dinheiro antes de o gastares.
-      </p>
-      <form id="form-onboarding">
-        <label>
-          Nome (opcional)
-          <input type="text" name="nome" placeholder="O teu nome" />
-        </label>
-        <fieldset>
-          <legend>Tema</legend>
-          <label><input type="radio" name="tema" value="claro" checked /> Claro</label>
-          <label><input type="radio" name="tema" value="escuro" /> Escuro</label>
-        </fieldset>
-        <button type="submit">Começar</button>
-      </form>
-    </div>
-  `;
+  container.replaceChildren(titulo, aviso);
 }
 
 const RENDERIZADORES = {
@@ -124,64 +114,102 @@ const RENDERIZADORES = {
   [ROTAS.INICIO]: renderInicio,
   [ROTAS.ENVELOPES]: renderEnvelopes,
   [ROTAS.MOVIMENTACOES]: renderMovimentacoes,
-  [ROTAS.XITIQUE]: () => renderRotaSimples('Xitique'),
-  [ROTAS.DIVIDAS]: () => renderRotaSimples('Dívidas'),
-  [ROTAS.CONFIGURACOES]: () => renderRotaSimples('Configurações'),
+  [ROTAS.XITIQUE]: (c) => renderRotaSimples(c, 'Xitique'),
+  [ROTAS.DIVIDAS]: (c) => renderRotaSimples(c, 'Dívidas'),
+  [ROTAS.CONFIGURACOES]: (c) => renderRotaSimples(c, 'Configurações'),
 };
 
-function renderBarraNavegacao() {
-  if (obterRotaAtual() === ROTAS.ONBOARDING) return '';
+function abrirAcaoRapida() {
+  abrirModal(ACOES_RAPIDAS.NOVA_RECEITA); // estado de router; qualquer uma das 3 serve de placeholder
 
-  const botoes = ROTAS_BARRA_NAVEGACAO.map((rota) => {
-    const ativo = rota === obterRotaAtual() ? 'ativo' : '';
-    return `<button data-rota="${rota}" class="${ativo}">${rota}</button>`;
-  }).join('');
+  const titulo = document.createElement('h2');
+  titulo.className = 'titulo-secao';
+  titulo.textContent = 'O que queres fazer?';
 
-  return `
-    <nav class="barra-navegacao">
-      ${botoes}
-      <button data-acao-rapida="abrir">+</button>
-    </nav>
-  `;
+  const botaoReceita = criarBotao({
+    texto: '💰 Nova Receita',
+    larguraTotal: true,
+    aoClicar: () => {
+      abrirFormularioReceita(renderizar);
+    },
+  });
+
+  const botaoDespesa = criarBotao({
+    texto: '💸 Nova Despesa',
+    tipo: 'secundario',
+    larguraTotal: true,
+    aoClicar: () => {
+      abrirFormularioDespesa(renderizar);
+    },
+  });
+
+  abrirBottomSheet([titulo, botaoReceita, botaoDespesa], { compacto: true });
 }
 
 async function renderizar() {
   const rota = obterRotaAtual();
-  const renderizador = RENDERIZADORES[rota] ?? (() => renderRotaSimples('Rota desconhecida'));
-  const conteudo = await renderizador();
 
-  raiz.innerHTML = `
-    <main class="conteudo-principal">${conteudo}</main>
-    ${renderBarraNavegacao()}
-  `;
+  if (rota === ROTAS.ONBOARDING) {
+    const conteudoOnboarding = document.createElement('main');
+    conteudoOnboarding.className = 'tela';
+    raiz.replaceChildren(conteudoOnboarding);
+    await renderOnboarding(conteudoOnboarding);
+    return;
+  }
 
-  raiz.querySelectorAll('[data-rota]').forEach((botao) => {
-    botao.addEventListener('click', () => navegarPara(botao.dataset.rota));
-  });
+  const ehRotaPrincipal = ROTAS_BARRA_NAVEGACAO.includes(rota);
 
-  const formOnboarding = raiz.querySelector('#form-onboarding');
-  if (formOnboarding) {
-    formOnboarding.addEventListener('submit', async (evento) => {
-      evento.preventDefault();
-      const dadosForm = new FormData(formOnboarding);
-      await definirPerfilInicial({
-        nome: dadosForm.get('nome'),
-        tema: dadosForm.get('tema'),
-      });
-      navegarPara(ROTAS.INICIO);
+  const TITULOS_ROTA_SECUNDARIA = {
+    [ROTAS.XITIQUE]: 'Xitique',
+    [ROTAS.DIVIDAS]: 'Dívidas',
+    [ROTAS.CONFIGURACOES]: 'Configurações',
+  };
+
+  let appBar;
+  if (ehRotaPrincipal) {
+    const perfil = await obterPerfil();
+    const acaoExtra =
+      rota === ROTAS.ENVELOPES
+        ? { texto: '+', rotulo: 'Novo envelope', aoClicar: () => abrirFormularioNovoEnvelope(conteudo) }
+        : null;
+    appBar = criarAppBar({
+      nome: perfil?.nome ?? null,
+      aoAbrirPerfil: () => navegarPara(ROTAS.CONFIGURACOES),
+      acaoExtra,
+    });
+  } else {
+    appBar = criarAppBarSecundaria({
+      titulo: TITULOS_ROTA_SECUNDARIA[rota] ?? '',
+      aoVoltar: () => navegarPara(ROTAS.INICIO),
     });
   }
+
+  const conteudo = document.createElement('main');
+  conteudo.className = 'tela';
+
+  const renderizador = RENDERIZADORES[rota] ?? ((c) => renderRotaSimples(c, 'Rota desconhecida'));
+  await renderizador(conteudo);
+
+  const barraNavegacao = criarBarraNavegacao({
+    rotas: ROTAS_BARRA_NAVEGACAO,
+    rotaAtiva: rota,
+    aoNavegar: navegarPara,
+    aoAbrirAcaoRapida: abrirAcaoRapida,
+  });
+
+  raiz.replaceChildren(appBar, conteudo, barraNavegacao);
 }
 
 async function iniciar() {
   registrarServiceWorker();
 
   const onboardingConcluido = await primeiraExecucaoConcluida();
+  iniciarRouter();
+
   if (!onboardingConcluido) {
     navegarPara(ROTAS.ONBOARDING);
   }
 
-  iniciarRouter();
   aoMudarRota(renderizar);
   await renderizar();
 }

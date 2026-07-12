@@ -4,3 +4,155 @@
  * e o index.html enquanto os componentes visuais completos (Doc 5)
  * não são construídos na próxima fase.
  */
+
+/* ── Estrutura geral de ecrã ──────────────────────────────────────────── */
+
+.tela {
+  padding: var(--margem-lateral);
+  padding-bottom: calc(var(--altura-barra-navegacao) + var(--espaco-6));
+}
+
+.ecra__cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--espaco-4);
+  padding: 0 var(--margem-lateral);
+  padding-top: var(--espaco-4);
+}
+
+/* ── Ecrã Envelopes ───────────────────────────────────────────────────── */
+
+.lista-envelopes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding: 0 var(--margem-lateral) calc(var(--altura-barra-navegacao) + var(--espaco-6));
+}
+
+.envelope-card__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.linha-botoes {
+  display: flex;
+  gap: var(--espaco-2);
+  margin: var(--espaco-4) 0;
+}
+
+.linha-botoes .botao {
+  flex: 1;
+}
+
+.lista-historico {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.linha-historico {
+  font-size: var(--tamanho-texto-secundario);
+  color: var(--cor-texto-secundario);
+  padding: var(--espaco-2) 0;
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+/* ── Container raiz da aplicação ──────────────────────────────────────── */
+
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+#app > .app-bar {
+  padding-left: var(--margem-lateral);
+  padding-right: var(--margem-lateral);
+}
+
+#app > main {
+  flex: 1;
+}
+
+/* ── Ecrã Início (Dashboard) ──────────────────────────────────────────── */
+
+.card--saldo-principal {
+  align-items: flex-start;
+  margin-bottom: var(--espaco-4);
+}
+
+.grid-resumo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-2);
+  margin-bottom: var(--espaco-4);
+}
+
+.grid-atalhos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-2);
+  margin-bottom: var(--espaco-4);
+}
+
+.lista-alertas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  margin-bottom: var(--espaco-4);
+}
+
+.alerta {
+  padding: var(--espaco-3);
+  border-radius: var(--raio-borda-botao);
+  font-size: var(--tamanho-texto-secundario);
+  background-color: var(--cor-borda);
+}
+
+.alerta--info {
+  background-color: rgba(59, 130, 246, 0.12);
+  color: var(--cor-info);
+}
+
+.alerta--alerta {
+  background-color: rgba(249, 115, 22, 0.12);
+  color: var(--cor-alerta);
+}
+
+.alerta--negativo {
+  background-color: rgba(239, 68, 68, 0.12);
+  color: var(--cor-negativo);
+}
+
+.secao__cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lista-movimentacoes-recentes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  margin-top: var(--espaco-2);
+}
+
+.linha-movimentacao-recente {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--espaco-2) 0;
+  border-bottom: 1px solid var(--cor-borda);
+  font-size: var(--tamanho-texto-normal);
+}
+
+/* Breakpoint 320px: grids colapsam para uma coluna sem cortar valores */
+@media (max-width: 340px) {
+  .grid-resumo,
+  .grid-atalhos {
+    grid-template-columns: 1fr;
+  }
+}

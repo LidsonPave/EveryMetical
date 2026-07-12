@@ -1,7 +1,6 @@
 /**
  * EveryMetical — variables.css
  * Design tokens. Fonte única da verdade para cor, tipografia e espaçamento.
- * Nenhum outro ficheiro CSS deve usar valores soltos (hex, px) fora daqui.
  */
 
 :root {
@@ -17,30 +16,36 @@
 
   /* Estados */
   --cor-positivo: #16A34A;
-  --cor-alerta: #F97316;
+  --cor-alerta: #F59E0B;
   --cor-negativo: #EF4444;
-  --cor-info: #3B82F6;
+  --cor-info: #2563EB;
 
   /* Tipografia */
   --fonte-principal: 'Inter', system-ui, -apple-system, sans-serif;
 
-  --tamanho-valor-principal: 30px;
+  --tamanho-valor-principal: 32px;
   --peso-valor-principal: 700;
 
-  --tamanho-titulo-ecra: 23px;
+  --tamanho-titulo-ecra: 24px;
   --peso-titulo-ecra: 700;
 
   --tamanho-titulo-secao: 18px;
   --peso-titulo-secao: 700;
 
-  --tamanho-titulo-cartao: 15px;
+  --tamanho-titulo-cartao: 18px;
   --peso-titulo-cartao: 600;
 
-  --tamanho-texto-normal: 14px;
+  --tamanho-texto-normal: 16px;
   --peso-texto-normal: 400;
 
-  --tamanho-texto-secundario: 12px;
-  --peso-texto-secundario: 500;
+  --tamanho-texto-pequeno: 14px;
+  --peso-texto-pequeno: 400;
+
+  --tamanho-texto-secundario: 14px;
+  --peso-texto-secundario: 400;
+
+  --tamanho-legenda: 12px;
+  --peso-legenda: 400;
 
   /* Espaçamento (base 4px) */
   --espaco-1: 4px;
@@ -51,16 +56,27 @@
 
   --margem-lateral: 16px;
   --margem-lateral-pequena: 12px;
+  --espaco-entre-cartoes: 12px;
+  --espaco-entre-textos: 8px;
+  --espaco-entre-secoes: 24px;
 
   /* Componentes */
   --altura-botao: 48px;
-  --altura-botao-principal: 52px;
+  --altura-botao-principal: 48px;
   --altura-campo-formulario: 46px;
-  --altura-barra-navegacao: 64px;
-  --tamanho-botao-fab: 52px;
+  --altura-barra-navegacao: 72px;
+  --tamanho-botao-fab: 56px;
+  --tamanho-icone-navegacao: 24px;
+  --tamanho-texto-navegacao: 12px;
 
-  --raio-borda-cartao: 12px;
-  --raio-borda-botao: 10px;
+  --raio-borda-cartao: 18px;
+  --raio-borda-botao: 14px;
+  --raio-borda-bottom-sheet: 24px;
+  --raio-borda-opcao-sheet: 14px;
+
+  --altura-barra-progresso: 8px;
+
+  --duracao-animacao: 150ms;
 
   --largura-minima-suportada: 320px;
 }

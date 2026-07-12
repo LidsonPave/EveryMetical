@@ -45,13 +45,17 @@ function garantirElementosCriados() {
  * Abre o Bottom Sheet com o conteúdo fornecido. Substitui qualquer
  * conteúdo anterior.
  * @param {HTMLElement|HTMLElement[]} conteudo
+ * @param {{compacto?: boolean}} opcoes - compacto: usado para menus curtos
+ *   (ex: escolha de Receita/Despesa), limita a altura a ~220px.
  */
-export function abrirBottomSheet(conteudo) {
+export function abrirBottomSheet(conteudo, { compacto = false } = {}) {
   garantirElementosCriados();
 
   elementoConteudo.replaceChildren();
   const itens = Array.isArray(conteudo) ? conteudo : [conteudo];
   elementoConteudo.append(...itens);
+
+  elementoFolha.classList.toggle('bottom-sheet--compacto', compacto);
 
   elementoSobreposicao.hidden = false;
   requestAnimationFrame(() => {
