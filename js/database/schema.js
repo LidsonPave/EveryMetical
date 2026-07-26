@@ -18,7 +18,7 @@
  */
 
 export const DB_NAME = 'everymetical_db';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 /**
  * Nomes das object stores. Usar sempre esta constante — nunca strings soltas
@@ -80,6 +80,9 @@ function criarSchemaV1(db) {
   //   envelopeDestinoId: string|null,   // transferência
   //   origemModulo: 'manual' | 'xitique' | 'divida',
   //   referenciaId: string|null,        // id do xitique_evento ou divida_pagamento associado
+  //   mesReferencia: string|null,       // 'AAAA-MM' — só para planeamentos (Sem Funcao -> Envelope);
+  //                                      // define para QUE MES o dinheiro foi planeado, tornando
+  //                                      // esse mes um conceito real e persistido, nao so um filtro.
   //   criadoEm: string (ISO),
   //   atualizadoEm: string (ISO),
   // }
@@ -197,9 +200,23 @@ function criarSchemaV1(db) {
  * @param {IDBDatabase} db
  * @param {number} oldVersion
  */
-export function aplicarMigracoes(db, oldVersion) {
+/**
+ * V2: adiciona o indice `porMesReferencia` a store `movimentacoes` ja
+ * existente. Criar um indice numa store existente exige a transacao de
+ * upgrade (nao o objeto `db` sozinho, que so serve para criar stores novas).
+ *
+ * @param {IDBTransaction} transacaoUpgrade
+ */
+function criarSchemaV2(transacaoUpgrade) {
+  const movimentacoes = transacaoUpgrade.objectStore(STORES.MOVIMENTACOES);
+  movimentacoes.createIndex('porMesReferencia', 'mesReferencia', { unique: false });
+}
+
+export function aplicarMigracoes(db, oldVersion, transacaoUpgrade) {
   if (oldVersion < 1) {
     criarSchemaV1(db);
   }
-  // if (oldVersion < 2) { criarSchemaV2(db); }
+  if (oldVersion < 2) {
+    criarSchemaV2(transacaoUpgrade);
+  }
 }

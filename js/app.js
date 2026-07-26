@@ -14,6 +14,7 @@ import {
 } from './services/configuracaoService.js';
 import { renderEnvelopes, abrirFormularioNovoEnvelope } from './ui/envelopes.js';
 import { renderInicio } from './ui/dashboard.js';
+import { renderMovimentacoes } from './ui/movimentacoes.js';
 import { criarBarraNavegacao } from './components/navbar.js';
 import { criarAppBar, criarAppBarSecundaria } from './components/appbar.js';
 import { criarCampoTexto, criarGrupoOpcoes } from './components/input.js';
@@ -83,18 +84,6 @@ async function renderOnboarding(container) {
   });
 
   container.replaceChildren(titulo, descricao, campoNome.elemento, grupoTema.elemento, botaoComecar);
-}
-
-async function renderMovimentacoes(container) {
-  const titulo = document.createElement('h1');
-  titulo.className = 'titulo-ecra';
-  titulo.textContent = 'Movimentações';
-
-  const aviso = document.createElement('p');
-  aviso.className = 'texto-secundario';
-  aviso.textContent = 'Ecrã completo ainda por construir.';
-
-  container.replaceChildren(titulo, aviso);
 }
 
 async function renderRotaSimples(container, texto) {

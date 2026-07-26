@@ -204,6 +204,7 @@ export async function processarMovimentacaoInterna(getStore, dados) {
     envelopeDestinoId: dados.envelopeDestinoId ?? null,
     origemModulo: dados.origemModulo ?? ORIGEM_MODULO.MANUAL,
     referenciaId: dados.referenciaId ?? null,
+    mesReferencia: dados.mesReferencia ?? null,
     criadoEm: agoraISO(),
     atualizadoEm: agoraISO(),
   };
@@ -261,21 +262,33 @@ export async function registrarDespesa(dados) {
  * @param {{envelopeOrigemId:string|null, envelopeDestinoId:string, valor:number,
  *          data:string, observacao?:string}} dados
  */
+/**
+ * Transferir dinheiro entre dois Envelopes que já possuem saldo.
+ * NUNCA envolve o Dinheiro Sem Função — para isso usar planejarParaEnvelope.
+ * Bloqueia se o envelope de origem não tiver saldo suficiente.
+ */
 export async function transferirEntreEnvelopes(dados) {
+  if (!dados.envelopeOrigemId) {
+    throw erroValidacao('É necessário um envelope de origem. Para planear dinheiro do Sem Função, usa Planear.');
+  }
   if (!dados.envelopeDestinoId) throw erroValidacao('É necessário um envelope de destino.');
   if (dados.envelopeOrigemId === dados.envelopeDestinoId) {
     throw erroValidacao('Origem e destino não podem ser o mesmo envelope.');
   }
+  if (!(dados.valor > 0)) throw erroValidacao('O valor da transferência deve ser positivo.');
 
   return executarTransacao(STORES_ENVOLVIDOS, 'readwrite', async ({ getStore }) => {
-    if (dados.envelopeOrigemId !== null) {
-      const origem = await obterEnvelope(getStore, dados.envelopeOrigemId);
-      if (!origem) throw erroValidacao(`Envelope de origem ${dados.envelopeOrigemId} não encontrado.`);
+    const origem = await obterEnvelope(getStore, dados.envelopeOrigemId);
+    if (!origem) throw erroValidacao(`Envelope de origem ${dados.envelopeOrigemId} não encontrado.`);
+
+    if (dados.valor > origem.saldo) {
+      throw erroValidacao('Este envelope não possui saldo suficiente.');
     }
+
     const destino = await obterEnvelope(getStore, dados.envelopeDestinoId);
     if (!destino) throw erroValidacao(`Envelope de destino ${dados.envelopeDestinoId} não encontrado.`);
 
-    return processarMovimentacaoInterna(getStore, {
+    const movimentacao = await processarMovimentacaoInterna(getStore, {
       tipo: TIPO_MOVIMENTACAO.TRANSFERENCIA,
       valor: dados.valor,
       data: dados.data,
@@ -283,20 +296,43 @@ export async function transferirEntreEnvelopes(dados) {
       envelopeOrigemId: dados.envelopeOrigemId,
       envelopeDestinoId: dados.envelopeDestinoId,
     });
+
+    await validarIntegridadeNaTransacao(getStore);
+    return movimentacao;
   });
 }
 
 /**
- * Distribuir dinheiro do "Sem Função" para um Envelope (Doc 7 Secção 9).
- * Fina camada sobre transferirEntreEnvelopes — não é uma função nova de saldo.
+ * Distribuir dinheiro do Dinheiro Sem Função para um Envelope.
+ * Função independente (não é mais um wrapper sobre transferirEntreEnvelopes).
+ * Bloqueia se o valor a planear for maior do que o Dinheiro Sem Função disponível.
  */
-export async function planejarParaEnvelope({ envelopeId, valor, data, observacao }) {
-  return transferirEntreEnvelopes({
-    envelopeOrigemId: null,
-    envelopeDestinoId: envelopeId,
-    valor,
-    data,
-    observacao,
+export async function planejarParaEnvelope({ envelopeId, valor, data, observacao, mesReferencia }) {
+  if (!envelopeId) throw erroValidacao('É necessário indicar o envelope a planear.');
+  if (!(valor > 0)) throw erroValidacao('O valor a planear deve ser positivo.');
+  if (!mesReferencia) throw erroValidacao('É necessário indicar o mês para o qual este dinheiro é planeado.');
+
+  return executarTransacao(STORES_ENVOLVIDOS, 'readwrite', async ({ getStore }) => {
+    const estado = await obterEstadoGlobal(getStore);
+    if (valor > estado.saldoSemFuncao) {
+      throw erroValidacao('Não tens dinheiro suficiente para este planeamento.');
+    }
+
+    const destino = await obterEnvelope(getStore, envelopeId);
+    if (!destino) throw erroValidacao(`Envelope ${envelopeId} não encontrado.`);
+
+    const movimentacao = await processarMovimentacaoInterna(getStore, {
+      tipo: TIPO_MOVIMENTACAO.TRANSFERENCIA,
+      valor,
+      data,
+      observacao,
+      envelopeOrigemId: null,
+      envelopeDestinoId: envelopeId,
+      mesReferencia,
+    });
+
+    await validarIntegridadeNaTransacao(getStore);
+    return movimentacao;
   });
 }
 
@@ -364,12 +400,113 @@ export async function obterDinheiroSemFuncao() {
   return estado?.saldoSemFuncao ?? 0;
 }
 
+/**
+ * Formata uma Date como 'AAAA-MM', usada como mesReferencia.
+ * @param {Date} data
+ * @returns {string}
+ */
+export function formatarMesReferencia(data) {
+  const ano = data.getFullYear();
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  return `${ano}-${mes}`;
+}
+
+/**
+ * Calcula o saldo "gastável" de um envelope, considerando apenas o
+ * dinheiro planeado PARA o mês M ou meses anteriores (nunca planeamentos
+ * de meses futuros), menos as despesas já feitas nesse envelope até ao
+ * fim do mês M. Isto é o que torna dinheiro planeado para um mês futuro
+ * matematicamente indisponível em meses anteriores — sem bloqueio
+ * explícito, só pela forma como a soma é construída.
+ *
+ * @param {string} envelopeId
+ * @param {string} mesReferencia - 'AAAA-MM'
+ * @returns {Promise<number>}
+ */
+export async function calcularSaldoEnvelopeNoMes(envelopeId, mesReferencia) {
+  const todasMovimentacoes = await obterTodos(MOVIMENTACOES);
+  const fimDoMes = new Date(`${mesReferencia}-01T00:00:00`);
+  fimDoMes.setMonth(fimDoMes.getMonth() + 1);
+  fimDoMes.setMilliseconds(-1);
+
+  let saldo = 0;
+
+  for (const mov of todasMovimentacoes) {
+    if (mov.tipo === TIPO_MOVIMENTACAO.DESPESA && mov.envelopeId === envelopeId) {
+      if (new Date(mov.data) <= fimDoMes) {
+        saldo = arredondar(saldo - mov.valor);
+      }
+      continue;
+    }
+
+    if (mov.tipo === TIPO_MOVIMENTACAO.TRANSFERENCIA) {
+      // Planeamento (Sem Função -> Envelope): só conta se mesReferencia <= mês visto.
+      if (mov.envelopeOrigemId === null && mov.envelopeDestinoId === envelopeId) {
+        if (mov.mesReferencia && mov.mesReferencia <= mesReferencia) {
+          saldo = arredondar(saldo + mov.valor);
+        }
+        continue;
+      }
+      // Transferência entre envelopes reais: sempre conta se já aconteceu até ao fim do mês.
+      if (mov.envelopeOrigemId === envelopeId && new Date(mov.data) <= fimDoMes) {
+        saldo = arredondar(saldo - mov.valor);
+      }
+      if (mov.envelopeDestinoId === envelopeId && mov.envelopeOrigemId !== null && new Date(mov.data) <= fimDoMes) {
+        saldo = arredondar(saldo + mov.valor);
+      }
+    }
+  }
+
+  return saldo;
+}
+
 export async function calcularSaldoTotal() {
   const envelopes = await obterTodos(ENVELOPES);
   const estado = await obter(ESTADO_GLOBAL, ID_ESTADO_GLOBAL);
   const somaEnvelopes = envelopes.reduce((soma, e) => arredondar(soma + e.saldo), 0);
   const semFuncao = estado?.saldoSemFuncao ?? 0;
   return arredondar(somaEnvelopes + semFuncao);
+}
+
+/**
+ * Versão interna de validação de integridade que corre DENTRO de uma
+ * transação já aberta, lendo pelo mesmo getStore (nunca abre uma nova
+ * transação). Usada por planejarParaEnvelope e transferirEntreEnvelopes
+ * para garantir a Regra 8 antes da transação atómica terminar — se a
+ * equação falhar, esta função lança erro, o que aborta a transação
+ * inteira e nenhuma mutação fica gravada.
+ *
+ * @param {(nome: string) => IDBObjectStore} getStore
+ */
+async function validarIntegridadeNaTransacao(getStore) {
+  const movimentacoes = await new Promise((resolve, reject) => {
+    const pedido = getStore(MOVIMENTACOES).getAll();
+    pedido.onsuccess = () => resolve(pedido.result);
+    pedido.onerror = () => reject(pedido.error);
+  });
+
+  const totalPeloLivroRazao = movimentacoes.reduce((total, mov) => {
+    if (mov.tipo === TIPO_MOVIMENTACAO.RECEITA) return arredondar(total + mov.valor);
+    if (mov.tipo === TIPO_MOVIMENTACAO.DESPESA) return arredondar(total - mov.valor);
+    return total;
+  }, 0);
+
+  const envelopes = await new Promise((resolve, reject) => {
+    const pedido = getStore(ENVELOPES).getAll();
+    pedido.onsuccess = () => resolve(pedido.result);
+    pedido.onerror = () => reject(pedido.error);
+  });
+  const estado = await obterEstadoGlobal(getStore);
+
+  const somaEnvelopes = envelopes.reduce((soma, e) => arredondar(soma + e.saldo), 0);
+  const totalPelosEnvelopes = arredondar(somaEnvelopes + (estado?.saldoSemFuncao ?? 0));
+
+  if (arredondar(totalPeloLivroRazao) !== totalPelosEnvelopes) {
+    throw erroIntegridade(
+      `Violação da Regra 8: livro-razão=${totalPeloLivroRazao} MT, ` +
+      `envelopes+semFuncao=${totalPelosEnvelopes} MT.`
+    );
+  }
 }
 
 /**

@@ -47,3 +47,29 @@ export function formatarDataRelativa(dataISO) {
 
   return data.toLocaleDateString('pt-PT', { day: '2-digit', month: 'short' });
 }
+
+/**
+ * Descreve uma movimentação de forma legível para o utilizador.
+ * @param {object} mov
+ * @param {Map<string, object>} mapaEnvelopes
+ * @returns {string}
+ */
+export function descreverMovimentacao(mov, mapaEnvelopes) {
+  if (mov.tipo === 'receita') return mov.origemDescricao ?? 'Receita';
+
+  if (mov.tipo === 'despesa') {
+    const envelope = mapaEnvelopes.get(mov.envelopeId);
+    return envelope ? `${envelope.emoji} ${envelope.nome}` : 'Despesa';
+  }
+
+  if (mov.tipo === 'transferencia') {
+    const destino = mapaEnvelopes.get(mov.envelopeDestinoId)?.nome ?? '?';
+    if (mov.envelopeOrigemId === null) {
+      return `Planeamento: Sem função → ${destino}`;
+    }
+    const origem = mapaEnvelopes.get(mov.envelopeOrigemId)?.nome ?? '?';
+    return `Transferência: ${origem} → ${destino}`;
+  }
+
+  return mov.tipo;
+}

@@ -10,6 +10,7 @@
 import { obter, obterTodos, guardar, eliminar, executarTransacao } from '../database/db.js';
 import { STORES } from '../database/schema.js';
 import { ESTADO_ENVELOPE, LIMIAR_ALERTA_ENVELOPE } from '../utils/constants.js';
+import { calcularSaldoEnvelopeNoMes } from './financeiroService.js';
 
 const { ENVELOPES, MOVIMENTACOES } = STORES;
 
@@ -149,6 +150,28 @@ export async function listarEnvelopes() {
       ...envelope,
       estado: calcularEstadoEnvelope(envelope),
     }));
+}
+
+/**
+ * Lista envelopes com o saldo calculado "até ao mês M" (nunca inclui
+ * planeamentos feitos para meses futuros a M). Usado pelo ecrã Orçamento,
+ * que navega por mês. O estado (normal/alerta/negativo) também passa a
+ * ser calculado sobre este saldo-no-mês, não sobre o saldo total.
+ *
+ * @param {string} mesReferencia - 'AAAA-MM'
+ */
+export async function listarEnvelopesNoMes(mesReferencia) {
+  const envelopes = await obterTodos(ENVELOPES);
+
+  const comSaldoNoMes = await Promise.all(
+    envelopes.map(async (envelope) => {
+      const saldoNoMes = await calcularSaldoEnvelopeNoMes(envelope.id, mesReferencia);
+      const envelopeNoMes = { ...envelope, saldo: saldoNoMes };
+      return { ...envelopeNoMes, estado: calcularEstadoEnvelope(envelopeNoMes) };
+    })
+  );
+
+  return comSaldoNoMes.sort((a, b) => a.ordem - b.ordem);
 }
 
 /**

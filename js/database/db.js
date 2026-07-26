@@ -42,7 +42,8 @@ export function abrirBD() {
     pedido.onupgradeneeded = (evento) => {
       const db = pedido.result;
       const oldVersion = evento.oldVersion;
-      aplicarMigracoes(db, oldVersion);
+      const transacaoUpgrade = pedido.transaction;
+      aplicarMigracoes(db, oldVersion, transacaoUpgrade);
     };
 
     pedido.onsuccess = () => {

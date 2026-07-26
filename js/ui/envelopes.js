@@ -9,7 +9,7 @@ import {
   editarEnvelope,
   historicoDoEnvelope,
 } from '../services/envelopeService.js';
-import { transferirEntreEnvelopes } from '../services/financeiroService.js';
+import { transferirEntreEnvelopes, planejarParaEnvelope, obterDinheiroSemFuncao, formatarMesReferencia } from '../services/financeiroService.js';
 import { criarCard } from '../components/card.js';
 import { criarBarraProgresso } from '../components/progress.js';
 import { criarEstadoVazio } from '../components/emptyState.js';
@@ -23,10 +23,17 @@ import { formatarMoeda, formatarPercentagem, formatarDataRelativa } from '../uti
  * @param {HTMLElement} container
  */
 export async function renderEnvelopes(container) {
-  const envelopes = await listarEnvelopes();
+  const [envelopes, semFuncao] = await Promise.all([listarEnvelopes(), obterDinheiroSemFuncao()]);
+
+  const blocos = [];
+
+  if (semFuncao > 0) {
+    blocos.push(criarBannerSemFuncao(semFuncao, container));
+  }
 
   const lista = document.createElement('div');
   lista.className = 'lista-envelopes';
+  blocos.push(lista);
 
   if (envelopes.length === 0) {
     lista.append(
@@ -40,7 +47,7 @@ export async function renderEnvelopes(container) {
     envelopes.forEach((envelope) => lista.append(criarCardEnvelope(envelope, container)));
   }
 
-  container.replaceChildren(lista);
+  container.replaceChildren(...blocos);
 }
 
 function criarCardEnvelope(envelope, container) {
@@ -62,20 +69,24 @@ function criarCardEnvelope(envelope, container) {
   const elementosCard = [linhaTopo];
 
   const referencia = envelope.valorPlaneado ?? envelope.meta?.valor ?? null;
-  if (referencia) {
-    const barra = criarBarraProgresso({
-      valorAtual: envelope.saldo,
-      valorReferencia: referencia,
-      estado: envelope.estado,
-    });
 
+  // A barra aparece sempre, mesmo sem meta/valor planeado (fica vazia e
+  // neutra nesse caso), para manter a lista visualmente consistente —
+  // nenhum envelope parece "desativado" por falta de referência.
+  const barra = criarBarraProgresso({
+    valorAtual: envelope.saldo,
+    valorReferencia: referencia,
+    estado: envelope.estado,
+  });
+  elementosCard.push(barra);
+
+  if (referencia) {
     const legenda = document.createElement('p');
     legenda.className = 'texto-secundario';
     legenda.textContent = envelope.meta
       ? `${formatarMoeda(envelope.saldo)} de ${formatarMoeda(referencia)} (${formatarPercentagem(envelope.saldo, referencia)})`
       : `Restam ${formatarMoeda(envelope.saldo)} de ${formatarMoeda(referencia)}`;
-
-    elementosCard.push(barra, legenda);
+    elementosCard.push(legenda);
   } else if (envelope.estado === 'negativo') {
     const aviso = document.createElement('p');
     aviso.className = 'texto-secundario cor-negativo';
@@ -244,4 +255,87 @@ async function abrirFormularioTransferencia(envelopeOrigem, container) {
   });
 
   abrirBottomSheet([titulo, selectDestino, campoValor.elemento, botaoConfirmar]);
+}
+
+function criarBannerSemFuncao(semFuncao, container) {
+  const banner = document.createElement('div');
+  banner.className = 'banner-sem-funcao';
+  banner.setAttribute('role', 'button');
+  banner.tabIndex = 0;
+
+  const texto = document.createElement('p');
+  texto.textContent = `💰 Tens ${formatarMoeda(semFuncao)} sem função. Toca para planear.`;
+
+  banner.append(texto);
+  banner.addEventListener('click', () => abrirFormularioPlanear(semFuncao, container));
+
+  return banner;
+}
+
+/**
+ * @param {number} semFuncaoDisponivel
+ * @param {HTMLElement} container
+ */
+export async function abrirFormularioPlanear(semFuncaoDisponivel, container, mesReferencia = formatarMesReferencia(new Date())) {
+  const envelopes = await listarEnvelopes();
+
+  const titulo = document.createElement('h2');
+  titulo.className = 'titulo-secao';
+  titulo.textContent = 'Planear dinheiro';
+
+  const subtitulo = document.createElement('p');
+  subtitulo.className = 'texto-secundario';
+  subtitulo.textContent = `Tens ${formatarMoeda(semFuncaoDisponivel)} sem função para distribuir.`;
+
+  if (envelopes.length === 0) {
+    abrirBottomSheet([titulo, subtitulo]);
+    mostrarToast('Cria um envelope antes de planear.', { tipo: 'info' });
+    return;
+  }
+
+  const rotuloEnvelope = document.createElement('label');
+  rotuloEnvelope.className = 'campo-formulario__rotulo';
+  rotuloEnvelope.textContent = 'Envelope';
+
+  const selectEnvelope = document.createElement('select');
+  selectEnvelope.className = 'campo-formulario__input';
+  envelopes.forEach((e) => {
+    const opcao = document.createElement('option');
+    opcao.value = e.id;
+    opcao.textContent = `${e.emoji} ${e.nome} (${formatarMoeda(e.saldo)})`;
+    selectEnvelope.append(opcao);
+  });
+
+  const wrapperEnvelope = document.createElement('div');
+  wrapperEnvelope.className = 'campo-formulario';
+  wrapperEnvelope.append(rotuloEnvelope, selectEnvelope);
+
+  const campoValor = criarCampoValor({ nome: 'valor', rotulo: 'Valor a planear' });
+
+  const botaoConfirmar = criarBotao({
+    texto: 'Confirmar Planeamento',
+    larguraTotal: true,
+    aoClicar: async () => {
+      const valor = Number(campoValor.input.value);
+      if (!(valor > 0)) {
+        mostrarToast('Introduz um valor válido.', { tipo: 'erro' });
+        return;
+      }
+      try {
+        await planejarParaEnvelope({
+          envelopeId: selectEnvelope.value,
+          valor,
+          data: new Date().toISOString(),
+          mesReferencia,
+        });
+        fecharBottomSheet();
+        mostrarToast('Dinheiro planeado com sucesso!');
+        await renderEnvelopes(container);
+      } catch (erro) {
+        mostrarToast(erro.message, { tipo: 'erro' });
+      }
+    },
+  });
+
+  abrirBottomSheet([titulo, subtitulo, wrapperEnvelope, campoValor.elemento, botaoConfirmar]);
 }

@@ -156,3 +156,97 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Ecrã Movimentações ───────────────────────────────────────────────── */
+
+.filtros-horizontais {
+  display: flex;
+  gap: var(--espaco-2);
+  overflow-x: auto;
+  padding: var(--espaco-2) 0;
+  margin-bottom: var(--espaco-2);
+}
+
+.filtro-pill {
+  flex-shrink: 0;
+  padding: var(--espaco-2) var(--espaco-4);
+  border-radius: 999px;
+  background-color: var(--cor-cartao);
+  border: 1px solid var(--cor-borda);
+  font-size: var(--tamanho-texto-pequeno);
+  color: var(--cor-texto-secundario);
+  white-space: nowrap;
+}
+
+.filtro-pill--ativo {
+  background-color: var(--cor-verde);
+  border-color: var(--cor-verde);
+  color: #FFFFFF;
+}
+
+.lista-movimentacoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-2);
+}
+
+.card--movimentacao {
+  padding: var(--espaco-3);
+}
+
+.linha-movimentacao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.linha-movimentacao__esquerda {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* ── Banner Sem Função (Envelopes) ────────────────────────────────────── */
+
+.banner-sem-funcao {
+  background-color: rgba(37, 99, 235, 0.1);
+  color: var(--cor-info);
+  border-radius: var(--raio-borda-botao);
+  padding: var(--espaco-3) var(--espaco-4);
+  margin-bottom: var(--espaco-4);
+  font-size: var(--tamanho-texto-pequeno);
+  cursor: pointer;
+}
+
+.alerta--clicavel {
+  cursor: pointer;
+}
+
+/* ── Seletor de Mês (Orçamento) ───────────────────────────────────────── */
+
+.seletor-mes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--margem-lateral);
+  margin-bottom: var(--espaco-2);
+}
+
+.seletor-mes__seta {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--cor-borda);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.seletor-mes__rotulo {
+  font-size: var(--tamanho-titulo-cartao);
+  font-weight: 600;
+  color: var(--cor-texto-principal);
+}

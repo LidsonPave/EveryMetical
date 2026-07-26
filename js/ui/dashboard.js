@@ -13,7 +13,7 @@ import { obterTodos } from '../database/db.js';
 import { STORES } from '../database/schema.js';
 import { criarCard, criarCardResumo } from '../components/card.js';
 import { criarEstadoVazio } from '../components/emptyState.js';
-import { formatarMoeda, formatarDataRelativa } from '../utils/format.js';
+import { formatarMoeda, formatarDataRelativa, descreverMovimentacao } from '../utils/format.js';
 import { navegarPara } from '../router.js';
 import { ROTAS } from '../config/appConfig.js';
 
@@ -50,7 +50,8 @@ export async function renderInicio(container) {
   if (blocoAlertas) blocos.push(blocoAlertas);
 
   blocos.push(criarBlocoAtalhos(gruposXitique, dividasDevo, dividasDevemMe));
-  blocos.push(criarBlocoUltimasMovimentacoes(movimentacoes));
+  const mapaEnvelopes = new Map(envelopes.map((e) => [e.id, e]));
+  blocos.push(criarBlocoUltimasMovimentacoes(movimentacoes, mapaEnvelopes));
 
   container.replaceChildren(...blocos);
 }
@@ -87,6 +88,14 @@ function criarBlocoAlertas(alertas) {
     const linha = document.createElement('div');
     linha.className = `alerta alerta--${alerta.severidade}`;
     linha.textContent = `${ICONE_SEVERIDADE[alerta.severidade] ?? 'ℹ️'} ${alerta.mensagem}`;
+
+    if (alerta.tipo === 'dinheiro_sem_funcao') {
+      linha.classList.add('alerta--clicavel');
+      linha.setAttribute('role', 'button');
+      linha.tabIndex = 0;
+      linha.addEventListener('click', () => navegarPara(ROTAS.ENVELOPES));
+    }
+
     container.append(linha);
   });
 
@@ -121,7 +130,7 @@ function criarBlocoAtalhos(gruposXitique, dividasDevo, dividasDevemMe) {
   return grid;
 }
 
-function criarBlocoUltimasMovimentacoes(movimentacoes) {
+function criarBlocoUltimasMovimentacoes(movimentacoes, mapaEnvelopes) {
   const secao = document.createElement('div');
   secao.className = 'secao-ultimas-movimentacoes';
 
@@ -168,7 +177,7 @@ function criarBlocoUltimasMovimentacoes(movimentacoes) {
     linha.className = 'linha-movimentacao-recente';
 
     const descricao = document.createElement('span');
-    descricao.textContent = mov.origemDescricao ?? mov.tipo;
+    descricao.textContent = descreverMovimentacao(mov, mapaEnvelopes);
 
     const valorEData = document.createElement('span');
     const sinal = mov.tipo === 'despesa' ? '-' : mov.tipo === 'receita' ? '+' : '';
