@@ -18,7 +18,7 @@
  */
 
 export const DB_NAME = 'everymetical_db';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 /**
  * Nomes das object stores. Usar sempre esta constante — nunca strings soltas
@@ -26,6 +26,7 @@ export const DB_VERSION = 2;
  */
 export const STORES = Object.freeze({
   ENVELOPES: 'envelopes',
+  CONTAS: 'contas',
   MOVIMENTACOES: 'movimentacoes',
   XITIQUE_GRUPOS: 'xitique_grupos',
   XITIQUE_EVENTOS: 'xitique_eventos',
@@ -212,11 +213,39 @@ function criarSchemaV2(transacaoUpgrade) {
   movimentacoes.createIndex('porMesReferencia', 'mesReferencia', { unique: false });
 }
 
+/**
+ * V3: nova store `contas` (Carteira, M-Pesa, e-Mola, Bancos). Store nova,
+ * por isso usa db.createObjectStore diretamente (não precisa da transação
+ * de upgrade, ao contrário de adicionar índice a uma store existente).
+ *
+ * Formato do registo:
+ * {
+ *   id: string (uuid),
+ *   nome: string,
+ *   tipo: 'carteira' | 'mpesa' | 'emola' | 'banco' | 'outro',
+ *   icone: string,
+ *   saldo: number,           // atualizado manualmente pelo utilizador
+ *   ordem: number,
+ *   criadoEm: string (ISO),
+ *   atualizadoEm: string (ISO),
+ * }
+ *
+ * @param {IDBDatabase} db
+ */
+function criarSchemaV3(db) {
+  const contas = db.createObjectStore(STORES.CONTAS, { keyPath: 'id' });
+  contas.createIndex('porNome', 'nome', { unique: false });
+  contas.createIndex('porOrdem', 'ordem', { unique: false });
+}
+
 export function aplicarMigracoes(db, oldVersion, transacaoUpgrade) {
   if (oldVersion < 1) {
     criarSchemaV1(db);
   }
   if (oldVersion < 2) {
     criarSchemaV2(transacaoUpgrade);
+  }
+  if (oldVersion < 3) {
+    criarSchemaV3(db);
   }
 }

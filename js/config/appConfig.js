@@ -16,6 +16,7 @@ export const APP_VERSAO = '1.0.0';
 export const ROTAS = Object.freeze({
   INICIO: 'inicio',
   ENVELOPES: 'envelopes',
+  CONTAS: 'contas',
   MOVIMENTACOES: 'movimentacoes',
   XITIQUE: 'xitique',
   DIVIDAS: 'dividas',
@@ -30,7 +31,12 @@ export const ROTA_INICIAL = ROTAS.INICIO;
  * Rotas que aparecem na barra de navegação inferior, na ordem visual
  * correta (Doc 3: Início, Envelopes, [+], Movimentações).
  */
-export const ROTAS_BARRA_NAVEGACAO = Object.freeze([ROTAS.INICIO, ROTAS.ENVELOPES, ROTAS.MOVIMENTACOES]);
+export const ROTAS_BARRA_NAVEGACAO = Object.freeze([
+  ROTAS.INICIO,
+  ROTAS.CONTAS,
+  ROTAS.MOVIMENTACOES,
+  ROTAS.CONFIGURACOES,
+]);
 
 /**
  * Ações do Bottom Sheet acionado pelo botão "+" (Doc 3).

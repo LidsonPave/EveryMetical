@@ -5,15 +5,17 @@
  */
 
 const ICONES_ROTA = {
-  inicio: '🏠',
-  envelopes: '📦',
+  inicio: '📅',
+  contas: '🏦',
   movimentacoes: '📜',
+  configuracoes: '👤',
 };
 
 const ROTULOS_ROTA = {
-  inicio: 'Início',
-  envelopes: 'Envelopes',
-  movimentacoes: 'Movimentações',
+  inicio: 'Orçamento',
+  contas: 'Contas',
+  movimentacoes: 'Histórico',
+  configuracoes: 'Perfil',
 };
 
 /**

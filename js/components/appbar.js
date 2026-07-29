@@ -12,7 +12,7 @@
  * }} opcoes
  * @returns {HTMLElement}
  */
-export function criarAppBar({ nome, aoAbrirPerfil, acaoExtra = null }) {
+export function criarAppBar({ nome, aoAbrirPerfil = null, acaoExtra = null }) {
   const header = document.createElement('header');
   header.className = 'app-bar';
 
@@ -34,13 +34,18 @@ export function criarAppBar({ nome, aoAbrirPerfil, acaoExtra = null }) {
     ladoDireito.append(botaoAcao);
   }
 
-  const botaoPerfil = document.createElement('button');
-  botaoPerfil.type = 'button';
-  botaoPerfil.className = 'app-bar__perfil';
-  botaoPerfil.setAttribute('aria-label', 'Abrir configurações');
-  botaoPerfil.textContent = '👤';
-  botaoPerfil.addEventListener('click', aoAbrirPerfil);
-  ladoDireito.append(botaoPerfil);
+  // O avatar/perfil só aparece se aoAbrirPerfil for fornecido — evita
+  // duplicar o acesso quando "Perfil" já tem lugar próprio na barra
+  // de navegação (ver criarBarraNavegacao).
+  if (aoAbrirPerfil) {
+    const botaoPerfil = document.createElement('button');
+    botaoPerfil.type = 'button';
+    botaoPerfil.className = 'app-bar__perfil';
+    botaoPerfil.setAttribute('aria-label', 'Abrir configurações');
+    botaoPerfil.textContent = '👤';
+    botaoPerfil.addEventListener('click', aoAbrirPerfil);
+    ladoDireito.append(botaoPerfil);
+  }
 
   header.append(saudacao, ladoDireito);
   return header;
@@ -89,4 +94,36 @@ function montarSaudacao(nome) {
   const hora = new Date().getHours();
   const periodo = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
   return nome ? `${periodo}, ${nome} 👋` : `${periodo} 👋`;
+}
+
+/**
+ * AppBar minimalista para separadores principais que não precisam de
+ * saudacao/avatar (Contas, Historico, Perfil) nem de seta de voltar
+ * (nao sao ecras secundarios, sao abas da barra de navegacao).
+ *
+ * @param {{titulo: string, acaoExtra?: {texto: string, aoClicar: () => void, rotulo: string}}} opcoes
+ * @returns {HTMLElement}
+ */
+export function criarAppBarTitulo({ titulo, acaoExtra = null }) {
+  const header = document.createElement('header');
+  header.className = 'app-bar';
+
+  const tituloEl = document.createElement('p');
+  tituloEl.className = 'app-bar__saudacao';
+  tituloEl.textContent = titulo;
+
+  header.append(tituloEl);
+
+  if (acaoExtra) {
+    const botaoAcao = document.createElement('button');
+    botaoAcao.type = 'button';
+    botaoAcao.className = 'app-bar__acao';
+    botaoAcao.setAttribute('aria-label', acaoExtra.rotulo);
+    botaoAcao.title = acaoExtra.rotulo;
+    botaoAcao.textContent = acaoExtra.texto;
+    botaoAcao.addEventListener('click', acaoExtra.aoClicar);
+    header.append(botaoAcao);
+  }
+
+  return header;
 }

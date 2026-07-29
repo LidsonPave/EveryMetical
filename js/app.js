@@ -6,18 +6,18 @@
  */
 
 import { iniciarRouter, aoMudarRota, obterRotaAtual, navegarPara, abrirModal } from './router.js';
-import { ROTAS, ROTAS_BARRA_NAVEGACAO, APP_NOME, ACOES_RAPIDAS } from './config/appConfig.js';
+import { ROTAS, ROTAS_BARRA_NAVEGACAO, ACOES_RAPIDAS } from './config/appConfig.js';
 import {
   primeiraExecucaoConcluida,
   definirPerfilInicial,
   obterPerfil,
 } from './services/configuracaoService.js';
-import { renderEnvelopes, abrirFormularioNovoEnvelope } from './ui/envelopes.js';
-import { renderInicio } from './ui/dashboard.js';
+import { renderOnboarding as renderNovoOnboarding } from './ui/onboarding.js';
+import { renderOrcamento, abrirFormularioNovoEnvelope } from './ui/orcamento.js';
+import { renderContas, abrirFormularioNovaConta } from './ui/contas.js';
 import { renderMovimentacoes } from './ui/movimentacoes.js';
 import { criarBarraNavegacao } from './components/navbar.js';
-import { criarAppBar, criarAppBarSecundaria } from './components/appbar.js';
-import { criarCampoTexto, criarGrupoOpcoes } from './components/input.js';
+import { criarAppBar, criarAppBarSecundaria, criarAppBarTitulo } from './components/appbar.js';
 import { criarBotao } from './components/button.js';
 import { abrirBottomSheet, fecharBottomSheet } from './components/bottomSheet.js';
 import { mostrarToast } from './components/toast.js';
@@ -51,39 +51,11 @@ function registrarServiceWorker() {
   }
 }
 
-async function renderOnboarding(container) {
-  const titulo = document.createElement('h1');
-  titulo.className = 'titulo-ecra';
-  titulo.textContent = `Bem-vindo ao ${APP_NOME}`;
-
-  const descricao = document.createElement('p');
-  descricao.className = 'texto-secundario';
-  descricao.textContent = 'Os envelopes ajudam-te a decidir o destino do teu dinheiro antes de o gastares.';
-
-  const campoNome = criarCampoTexto({ nome: 'nome', rotulo: 'Nome', opcional: true });
-  const grupoTema = criarGrupoOpcoes({
-    nome: 'tema',
-    rotulo: 'Tema',
-    opcoes: [
-      { valor: 'claro', texto: 'Claro' },
-      { valor: 'escuro', texto: 'Escuro' },
-    ],
-    valorSelecionado: 'claro',
+async function renderOnboardingWrapper(container) {
+  renderNovoOnboarding(container, async ({ tema }) => {
+    aplicarTema(tema);
+    navegarPara(ROTAS.INICIO);
   });
-
-  const botaoComecar = criarBotao({
-    texto: 'Começar',
-    larguraTotal: true,
-    aoClicar: async () => {
-      await definirPerfilInicial({
-        nome: campoNome.input.value,
-        tema: grupoTema.obterValor(),
-      });
-      navegarPara(ROTAS.INICIO);
-    },
-  });
-
-  container.replaceChildren(titulo, descricao, campoNome.elemento, grupoTema.elemento, botaoComecar);
 }
 
 async function renderRotaSimples(container, texto) {
@@ -99,9 +71,9 @@ async function renderRotaSimples(container, texto) {
 }
 
 const RENDERIZADORES = {
-  [ROTAS.ONBOARDING]: renderOnboarding,
-  [ROTAS.INICIO]: renderInicio,
-  [ROTAS.ENVELOPES]: renderEnvelopes,
+  [ROTAS.ONBOARDING]: renderOnboardingWrapper,
+  [ROTAS.INICIO]: renderOrcamento,
+  [ROTAS.CONTAS]: renderContas,
   [ROTAS.MOVIMENTACOES]: renderMovimentacoes,
   [ROTAS.XITIQUE]: (c) => renderRotaSimples(c, 'Xitique'),
   [ROTAS.DIVIDAS]: (c) => renderRotaSimples(c, 'Dívidas'),
@@ -142,39 +114,40 @@ async function renderizar() {
     const conteudoOnboarding = document.createElement('main');
     conteudoOnboarding.className = 'tela';
     raiz.replaceChildren(conteudoOnboarding);
-    await renderOnboarding(conteudoOnboarding);
+    await renderOnboardingWrapper(conteudoOnboarding);
     return;
   }
-
-  const ehRotaPrincipal = ROTAS_BARRA_NAVEGACAO.includes(rota);
 
   const TITULOS_ROTA_SECUNDARIA = {
     [ROTAS.XITIQUE]: 'Xitique',
     [ROTAS.DIVIDAS]: 'Dívidas',
-    [ROTAS.CONFIGURACOES]: 'Configurações',
   };
 
+  const conteudo = document.createElement('main');
+  conteudo.className = 'tela';
+
   let appBar;
-  if (ehRotaPrincipal) {
+  if (rota === ROTAS.INICIO) {
     const perfil = await obterPerfil();
-    const acaoExtra =
-      rota === ROTAS.ENVELOPES
-        ? { texto: '+', rotulo: 'Novo envelope', aoClicar: () => abrirFormularioNovoEnvelope(conteudo) }
-        : null;
     appBar = criarAppBar({
       nome: perfil?.nome ?? null,
-      aoAbrirPerfil: () => navegarPara(ROTAS.CONFIGURACOES),
-      acaoExtra,
+      acaoExtra: { texto: '+', rotulo: 'Novo envelope', aoClicar: () => abrirFormularioNovoEnvelope(conteudo) },
     });
+  } else if (rota === ROTAS.CONTAS) {
+    appBar = criarAppBarTitulo({
+      titulo: 'Contas',
+      acaoExtra: { texto: '+', rotulo: 'Nova conta', aoClicar: () => abrirFormularioNovaConta(conteudo) },
+    });
+  } else if (rota === ROTAS.MOVIMENTACOES) {
+    appBar = criarAppBarTitulo({ titulo: 'Histórico' });
+  } else if (rota === ROTAS.CONFIGURACOES) {
+    appBar = criarAppBarTitulo({ titulo: 'Perfil' });
   } else {
     appBar = criarAppBarSecundaria({
       titulo: TITULOS_ROTA_SECUNDARIA[rota] ?? '',
       aoVoltar: () => navegarPara(ROTAS.INICIO),
     });
   }
-
-  const conteudo = document.createElement('main');
-  conteudo.className = 'tela';
 
   const renderizador = RENDERIZADORES[rota] ?? ((c) => renderRotaSimples(c, 'Rota desconhecida'));
   await renderizador(conteudo);
@@ -189,6 +162,10 @@ async function renderizar() {
   raiz.replaceChildren(appBar, conteudo, barraNavegacao);
 }
 
+function aplicarTema(tema) {
+  document.body.dataset.tema = tema === 'escuro' ? 'escuro' : 'claro';
+}
+
 async function iniciar() {
   registrarServiceWorker();
 
@@ -197,6 +174,9 @@ async function iniciar() {
 
   if (!onboardingConcluido) {
     navegarPara(ROTAS.ONBOARDING);
+  } else {
+    const perfil = await obterPerfil();
+    aplicarTema(perfil?.tema);
   }
 
   aoMudarRota(renderizar);

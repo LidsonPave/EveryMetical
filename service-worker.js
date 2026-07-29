@@ -10,7 +10,7 @@
  * quando uma alteração de CSS/JS/HTML for lançada).
  */
 
-const CACHE_VERSION = 'everymetical-v11';
+const CACHE_VERSION = 'everymetical-v14';
 
 const ARQUIVOS_ESSENCIAIS = [
   './',
@@ -31,17 +31,28 @@ const ARQUIVOS_ESSENCIAIS = [
   './js/utils/constants.js',
   './js/utils/crypto.js',
   './js/utils/format.js',
-  './js/utils/helpers.js',
-  './js/utils/validators.js',
-  './js/utils/storage.js',
-  './js/utils/logger.js',
   './js/services/financeiroService.js',
   './js/services/envelopeService.js',
+  './js/services/contaService.js',
   './js/services/dividaService.js',
   './js/services/xitiqueService.js',
   './js/services/backupService.js',
   './js/services/configuracaoService.js',
   './js/services/notificacaoService.js',
+  './js/components/button.js',
+  './js/components/card.js',
+  './js/components/input.js',
+  './js/components/bottomSheet.js',
+  './js/components/navbar.js',
+  './js/components/progress.js',
+  './js/components/emptyState.js',
+  './js/components/toast.js',
+  './js/components/appbar.js',
+  './js/components/modal.js',
+  './js/ui/orcamento.js',
+  './js/ui/contas.js',
+  './js/ui/movimentacoes.js',
+  './js/ui/acoesRapidas.js',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
 ];

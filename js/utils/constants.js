@@ -18,7 +18,8 @@ export const CASAS_DECIMAIS_ARMAZENAMENTO = 2;
 export const TIPO_MOVIMENTACAO = Object.freeze({
   RECEITA: 'receita',
   DESPESA: 'despesa',
-  TRANSFERENCIA: 'transferencia',
+  TRANSFERENCIA: 'transferencia',           // entre Envelopes (inclui Planear: Sem Funcao -> Envelope)
+  TRANSFERENCIA_CONTA: 'transferencia_conta', // entre Contas reais (ex: levantar do M-Pesa para a Carteira)
 });
 
 // Doc 7 Secção 14: as 4 frequências suportadas pelo Xitique.

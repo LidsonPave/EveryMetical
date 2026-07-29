@@ -5,6 +5,7 @@
 
 import { registrarReceita, registrarDespesa } from '../services/financeiroService.js';
 import { listarEnvelopes } from '../services/envelopeService.js';
+import { listarContas } from '../services/contaService.js';
 import { criarCampoTexto, criarCampoValor } from '../components/input.js';
 import { criarBotao } from '../components/button.js';
 import { abrirBottomSheet, fecharBottomSheet } from '../components/bottomSheet.js';
@@ -12,16 +13,48 @@ import { mostrarToast } from '../components/toast.js';
 
 const ORIGENS_RECEITA_SUGERIDAS = ['Salário', 'Biscate', 'Venda', 'Presente', 'Recebimento de dívida'];
 
+function criarSelectConta(contas) {
+  const rotulo = document.createElement('label');
+  rotulo.className = 'campo-formulario__rotulo';
+  rotulo.textContent = 'Conta';
+
+  const select = document.createElement('select');
+  select.className = 'campo-formulario__input';
+  contas.forEach((c) => {
+    const opcao = document.createElement('option');
+    opcao.value = c.id;
+    opcao.textContent = c.icone + ' ' + c.nome + ' (' + c.saldo + ' MT)';
+    select.append(opcao);
+  });
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'campo-formulario';
+  wrapper.append(rotulo, select);
+
+  return { elemento: wrapper, select };
+}
+
 /**
  * @param {() => void} aoConcluir - chamado após sucesso, para o ecrã
- *   atual poder re-renderizar (ex: Dashboard atualizar o saldo).
+ *   atual poder re-renderizar.
  */
-export function abrirFormularioReceita(aoConcluir) {
+export async function abrirFormularioReceita(aoConcluir) {
+  const contas = await listarContas();
+
   const titulo = document.createElement('h2');
   titulo.className = 'titulo-secao';
   titulo.textContent = '💰 Nova Receita';
 
+  if (contas.length === 0) {
+    const aviso = document.createElement('p');
+    aviso.className = 'texto-secundario';
+    aviso.textContent = 'Cria uma conta antes de registar uma receita.';
+    abrirBottomSheet([titulo, aviso]);
+    return;
+  }
+
   const campoValor = criarCampoValor({ nome: 'valor', rotulo: 'Valor' });
+  const { elemento: elementoConta, select: selectConta } = criarSelectConta(contas);
   const campoOrigem = criarCampoTexto({
     nome: 'origem',
     rotulo: 'Origem',
@@ -42,6 +75,7 @@ export function abrirFormularioReceita(aoConcluir) {
       try {
         await registrarReceita({
           valor,
+          contaId: selectConta.value,
           origemDescricao: campoOrigem.input.value.trim() || null,
           observacao: campoObservacao.input.value.trim() || null,
           data: new Date().toISOString(),
@@ -55,14 +89,21 @@ export function abrirFormularioReceita(aoConcluir) {
     },
   });
 
-  abrirBottomSheet([titulo, campoValor.elemento, campoOrigem.elemento, campoObservacao.elemento, botaoConfirmar]);
+  abrirBottomSheet([
+    titulo,
+    campoValor.elemento,
+    elementoConta,
+    campoOrigem.elemento,
+    campoObservacao.elemento,
+    botaoConfirmar,
+  ]);
 }
 
 /**
  * @param {() => void} aoConcluir
  */
 export async function abrirFormularioDespesa(aoConcluir) {
-  const envelopes = await listarEnvelopes();
+  const [envelopes, contas] = await Promise.all([listarEnvelopes(), listarContas()]);
 
   const titulo = document.createElement('h2');
   titulo.className = 'titulo-secao';
@@ -72,6 +113,14 @@ export async function abrirFormularioDespesa(aoConcluir) {
     const aviso = document.createElement('p');
     aviso.className = 'texto-secundario';
     aviso.textContent = 'Cria pelo menos um envelope antes de registar uma despesa.';
+    abrirBottomSheet([titulo, aviso]);
+    return;
+  }
+
+  if (contas.length === 0) {
+    const aviso = document.createElement('p');
+    aviso.className = 'texto-secundario';
+    aviso.textContent = 'Cria uma conta antes de registar uma despesa.';
     abrirBottomSheet([titulo, aviso]);
     return;
   }
@@ -87,13 +136,15 @@ export async function abrirFormularioDespesa(aoConcluir) {
   envelopes.forEach((e) => {
     const opcao = document.createElement('option');
     opcao.value = e.id;
-    opcao.textContent = `${e.emoji} ${e.nome} (${e.saldo} MT)`;
+    opcao.textContent = e.emoji + ' ' + e.nome + ' (' + e.saldo + ' MT)';
     selectEnvelope.append(opcao);
   });
 
   const wrapperEnvelope = document.createElement('div');
   wrapperEnvelope.className = 'campo-formulario';
   wrapperEnvelope.append(rotuloEnvelope, selectEnvelope);
+
+  const { elemento: elementoConta, select: selectConta } = criarSelectConta(contas);
 
   const campoObservacao = criarCampoTexto({ nome: 'observacao', rotulo: 'Observação', opcional: true });
 
@@ -110,6 +161,7 @@ export async function abrirFormularioDespesa(aoConcluir) {
         await registrarDespesa({
           valor,
           envelopeId: selectEnvelope.value,
+          contaId: selectConta.value,
           observacao: campoObservacao.input.value.trim() || null,
           data: new Date().toISOString(),
         });
@@ -122,5 +174,12 @@ export async function abrirFormularioDespesa(aoConcluir) {
     },
   });
 
-  abrirBottomSheet([titulo, campoValor.elemento, wrapperEnvelope, campoObservacao.elemento, botaoConfirmar]);
+  abrirBottomSheet([
+    titulo,
+    campoValor.elemento,
+    wrapperEnvelope,
+    elementoConta,
+    campoObservacao.elemento,
+    botaoConfirmar,
+  ]);
 }

@@ -17,7 +17,7 @@ import { executarTransacao, obter, obterTodos } from '../database/db.js';
 import { STORES } from '../database/schema.js';
 import { TIPO_MOVIMENTACAO, ORIGEM_MODULO } from '../utils/constants.js';
 
-const { ENVELOPES, MOVIMENTACOES, ESTADO_GLOBAL } = STORES;
+const { ENVELOPES, CONTAS, MOVIMENTACOES, ESTADO_GLOBAL } = STORES;
 const ID_ESTADO_GLOBAL = 'global';
 
 // ── utilitários internos ───────────────────────────────────────────────
@@ -84,6 +84,22 @@ function salvarEnvelope(getStore, envelope) {
   });
 }
 
+function obterContaInterna(getStore, contaId) {
+  return new Promise((resolve, reject) => {
+    const pedido = getStore(CONTAS).get(contaId);
+    pedido.onsuccess = () => resolve(pedido.result);
+    pedido.onerror = () => reject(pedido.error);
+  });
+}
+
+function salvarContaInterna(getStore, conta) {
+  return new Promise((resolve, reject) => {
+    const pedido = getStore(CONTAS).put(conta);
+    pedido.onsuccess = () => resolve(pedido.result);
+    pedido.onerror = () => reject(pedido.error);
+  });
+}
+
 function salvarMovimentacao(getStore, movimentacao) {
   return new Promise((resolve, reject) => {
     const pedido = getStore(MOVIMENTACOES).put(movimentacao);
@@ -120,6 +136,16 @@ function eliminarMovimentacaoDoStore(getStore, id) {
  * - Regra 4: transferência não altera o total, só move entre "baldes"
  *   (envelopeOrigemId === null representa o balde Dinheiro Sem Função).
  */
+async function mutarSaldoConta(getStore, contaId, delta, idMovimentacao) {
+  const conta = await obterContaInterna(getStore, contaId);
+  if (!conta) {
+    throw erroIntegridade(`Conta ${contaId} referenciada pela movimentação ${idMovimentacao} não existe.`);
+  }
+  conta.saldo = arredondar(conta.saldo + delta);
+  conta.atualizadoEm = agoraISO();
+  await salvarContaInterna(getStore, conta);
+}
+
 async function aplicarEfeito(getStore, movimentacao, direcao) {
   const valor = arredondar(movimentacao.valor) * direcao;
 
@@ -128,6 +154,10 @@ async function aplicarEfeito(getStore, movimentacao, direcao) {
     estado.saldoSemFuncao = arredondar(estado.saldoSemFuncao + valor);
     estado.atualizadoEm = agoraISO();
     await salvarEstadoGlobal(getStore, estado);
+
+    if (movimentacao.contaId) {
+      await mutarSaldoConta(getStore, movimentacao.contaId, valor, movimentacao.id);
+    }
     return;
   }
 
@@ -141,11 +171,16 @@ async function aplicarEfeito(getStore, movimentacao, direcao) {
     envelope.saldo = arredondar(envelope.saldo - valor);
     envelope.atualizadoEm = agoraISO();
     await salvarEnvelope(getStore, envelope);
+
+    if (movimentacao.contaId) {
+      await mutarSaldoConta(getStore, movimentacao.contaId, -valor, movimentacao.id);
+    }
     return;
   }
 
   if (movimentacao.tipo === TIPO_MOVIMENTACAO.TRANSFERENCIA) {
     // Origem: null representa o balde "Dinheiro Sem Função".
+    // Nunca mexe em Contas — é dinheiro a mudar de "função", não de "lugar físico".
     if (movimentacao.envelopeOrigemId === null) {
       const estado = await obterEstadoGlobal(getStore);
       estado.saldoSemFuncao = arredondar(estado.saldoSemFuncao - valor);
@@ -175,10 +210,18 @@ async function aplicarEfeito(getStore, movimentacao, direcao) {
     return;
   }
 
+  if (movimentacao.tipo === TIPO_MOVIMENTACAO.TRANSFERENCIA_CONTA) {
+    // Entre duas Contas reais — nunca mexe em Envelopes nem em Sem Função,
+    // é puramente físico (ex: levantar do M-Pesa para a Carteira).
+    await mutarSaldoConta(getStore, movimentacao.contaOrigemId, -valor, movimentacao.id);
+    await mutarSaldoConta(getStore, movimentacao.contaDestinoId, valor, movimentacao.id);
+    return;
+  }
+
   throw erroIntegridade(`Tipo de movimentação desconhecido: ${movimentacao.tipo}`);
 }
 
-const STORES_ENVOLVIDOS = [ENVELOPES, MOVIMENTACOES, ESTADO_GLOBAL];
+const STORES_ENVOLVIDOS = [ENVELOPES, CONTAS, MOVIMENTACOES, ESTADO_GLOBAL];
 
 // ── API pública ─────────────────────────────────────────────────────────
 
@@ -202,6 +245,9 @@ export async function processarMovimentacaoInterna(getStore, dados) {
     envelopeId: dados.envelopeId ?? null,
     envelopeOrigemId: dados.envelopeOrigemId ?? null,
     envelopeDestinoId: dados.envelopeDestinoId ?? null,
+    contaId: dados.contaId ?? null,
+    contaOrigemId: dados.contaOrigemId ?? null,
+    contaDestinoId: dados.contaDestinoId ?? null,
     origemModulo: dados.origemModulo ?? ORIGEM_MODULO.MANUAL,
     referenciaId: dados.referenciaId ?? null,
     mesReferencia: dados.mesReferencia ?? null,
@@ -214,17 +260,23 @@ export async function processarMovimentacaoInterna(getStore, dados) {
 }
 
 export async function registrarReceita(dados) {
-  return executarTransacao(STORES_ENVOLVIDOS, 'readwrite', ({ getStore }) =>
-    processarMovimentacaoInterna(getStore, {
+  if (!dados.contaId) throw erroValidacao('A receita precisa de indicar em que conta o dinheiro entrou.');
+
+  return executarTransacao(STORES_ENVOLVIDOS, 'readwrite', async ({ getStore }) => {
+    const conta = await obterContaInterna(getStore, dados.contaId);
+    if (!conta) throw erroValidacao(`Conta ${dados.contaId} não encontrada.`);
+
+    return processarMovimentacaoInterna(getStore, {
       tipo: TIPO_MOVIMENTACAO.RECEITA,
       valor: dados.valor,
       data: dados.data,
       observacao: dados.observacao,
       origemDescricao: dados.origemDescricao,
+      contaId: dados.contaId,
       origemModulo: dados.origemModulo,
       referenciaId: dados.referenciaId,
-    })
-  );
+    });
+  });
 }
 
 /**
@@ -236,18 +288,23 @@ export async function registrarReceita(dados) {
  */
 export async function registrarDespesa(dados) {
   if (!dados.envelopeId) throw erroValidacao('A despesa precisa de um envelope associado.');
+  if (!dados.contaId) throw erroValidacao('A despesa precisa de indicar de que conta o dinheiro saiu.');
 
   return executarTransacao(STORES_ENVOLVIDOS, 'readwrite', async ({ getStore }) => {
     const envelope = await obterEnvelope(getStore, dados.envelopeId);
     if (!envelope) throw erroValidacao(`Envelope ${dados.envelopeId} não encontrado.`);
 
-    // Nota: envelope pode ficar negativo aqui — comportamento esperado.
+    const conta = await obterContaInterna(getStore, dados.contaId);
+    if (!conta) throw erroValidacao(`Conta ${dados.contaId} não encontrada.`);
+
+    // Nota: envelope (e conta) podem ficar negativos aqui — comportamento esperado.
     return processarMovimentacaoInterna(getStore, {
       tipo: TIPO_MOVIMENTACAO.DESPESA,
       valor: dados.valor,
       data: dados.data,
       observacao: dados.observacao,
       envelopeId: dados.envelopeId,
+      contaId: dados.contaId,
       origemModulo: dados.origemModulo,
       referenciaId: dados.referenciaId,
     });
@@ -307,6 +364,45 @@ export async function transferirEntreEnvelopes(dados) {
  * Função independente (não é mais um wrapper sobre transferirEntreEnvelopes).
  * Bloqueia se o valor a planear for maior do que o Dinheiro Sem Função disponível.
  */
+/**
+ * Transferir dinheiro entre duas Contas reais (ex: levantar do M-Pesa
+ * para a Carteira). Puramente físico — nunca mexe em Envelopes nem em
+ * Dinheiro Sem Função. Bloqueia se a conta de origem não tiver saldo
+ * suficiente (mesma política de transferirEntreEnvelopes).
+ */
+export async function transferirEntreContas(dados) {
+  if (!dados.contaOrigemId) throw erroValidacao('É necessária uma conta de origem.');
+  if (!dados.contaDestinoId) throw erroValidacao('É necessária uma conta de destino.');
+  if (dados.contaOrigemId === dados.contaDestinoId) {
+    throw erroValidacao('Origem e destino não podem ser a mesma conta.');
+  }
+  if (!(dados.valor > 0)) throw erroValidacao('O valor da transferência deve ser positivo.');
+
+  return executarTransacao(STORES_ENVOLVIDOS, 'readwrite', async ({ getStore }) => {
+    const origem = await obterContaInterna(getStore, dados.contaOrigemId);
+    if (!origem) throw erroValidacao(`Conta de origem ${dados.contaOrigemId} não encontrada.`);
+
+    if (dados.valor > origem.saldo) {
+      throw erroValidacao('Esta conta não possui saldo suficiente.');
+    }
+
+    const destino = await obterContaInterna(getStore, dados.contaDestinoId);
+    if (!destino) throw erroValidacao(`Conta de destino ${dados.contaDestinoId} não encontrada.`);
+
+    const movimentacao = await processarMovimentacaoInterna(getStore, {
+      tipo: TIPO_MOVIMENTACAO.TRANSFERENCIA_CONTA,
+      valor: dados.valor,
+      data: dados.data,
+      observacao: dados.observacao,
+      contaOrigemId: dados.contaOrigemId,
+      contaDestinoId: dados.contaDestinoId,
+    });
+
+    await validarIntegridadeNaTransacao(getStore);
+    return movimentacao;
+  });
+}
+
 export async function planejarParaEnvelope({ envelopeId, valor, data, observacao, mesReferencia }) {
   if (!envelopeId) throw erroValidacao('É necessário indicar o envelope a planear.');
   if (!(valor > 0)) throw erroValidacao('O valor a planear deve ser positivo.');
@@ -504,6 +600,23 @@ async function validarIntegridadeNaTransacao(getStore) {
   if (arredondar(totalPeloLivroRazao) !== totalPelosEnvelopes) {
     throw erroIntegridade(
       `Violação da Regra 8: livro-razão=${totalPeloLivroRazao} MT, ` +
+      `envelopes+semFuncao=${totalPelosEnvelopes} MT.`
+    );
+  }
+
+  // Segunda ótica do mesmo total: soma das Contas (onde o dinheiro está
+  // fisicamente) tem de bater com a soma de Envelopes + Sem Função
+  // (para que serve o dinheiro). As duas descrevem o mesmo Saldo Total.
+  const contas = await new Promise((resolve, reject) => {
+    const pedido = getStore(CONTAS).getAll();
+    pedido.onsuccess = () => resolve(pedido.result);
+    pedido.onerror = () => reject(pedido.error);
+  });
+  const somaContas = arredondar(contas.reduce((soma, c) => soma + c.saldo, 0));
+
+  if (contas.length > 0 && somaContas !== totalPelosEnvelopes) {
+    throw erroIntegridade(
+      `Violação da Regra 8 (Contas): soma das contas=${somaContas} MT, ` +
       `envelopes+semFuncao=${totalPelosEnvelopes} MT.`
     );
   }
