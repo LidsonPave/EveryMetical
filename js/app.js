@@ -11,6 +11,10 @@ import {
   primeiraExecucaoConcluida,
   definirPerfilInicial,
   obterPerfil,
+  pinEstaAtivo,
+  verificarPin,
+  biometriaEstaAtiva,
+  autenticarComBiometria,
 } from './services/configuracaoService.js';
 import { renderOnboarding as renderNovoOnboarding } from './ui/onboarding.js';
 import { renderOrcamento, abrirFormularioNovoEnvelope } from './ui/orcamento.js';
@@ -22,6 +26,7 @@ import { criarBotao } from './components/button.js';
 import { abrirBottomSheet, fecharBottomSheet } from './components/bottomSheet.js';
 import { mostrarToast } from './components/toast.js';
 import { abrirFormularioReceita, abrirFormularioDespesa } from './ui/acoesRapidas.js';
+import { renderPerfil } from './ui/perfil.js';
 
 const raiz = document.getElementById('app');
 
@@ -77,7 +82,7 @@ const RENDERIZADORES = {
   [ROTAS.MOVIMENTACOES]: renderMovimentacoes,
   [ROTAS.XITIQUE]: (c) => renderRotaSimples(c, 'Xitique'),
   [ROTAS.DIVIDAS]: (c) => renderRotaSimples(c, 'Dívidas'),
-  [ROTAS.CONFIGURACOES]: (c) => renderRotaSimples(c, 'Configurações'),
+  [ROTAS.CONFIGURACOES]: renderPerfil,
 };
 
 function abrirAcaoRapida() {
@@ -112,7 +117,7 @@ async function renderizar() {
 
   if (rota === ROTAS.ONBOARDING) {
     const conteudoOnboarding = document.createElement('main');
-    conteudoOnboarding.className = 'tela';
+    conteudoOnboarding.className = 'tela onboarding-tela';
     raiz.replaceChildren(conteudoOnboarding);
     await renderOnboardingWrapper(conteudoOnboarding);
     return;
@@ -166,6 +171,86 @@ function aplicarTema(tema) {
   document.body.dataset.tema = tema === 'escuro' ? 'escuro' : 'claro';
 }
 
+function renderEcraBloqueio(aoDesbloquear, comBiometria) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'bloqueio-tela';
+
+  const emoji = document.createElement('p');
+  emoji.className = 'bloqueio-tela__emoji';
+  emoji.textContent = '🔒';
+
+  const titulo = document.createElement('h1');
+  titulo.className = 'bloqueio-tela__titulo';
+  titulo.textContent = 'EveryMetical Bloqueado';
+
+  const subtitulo = document.createElement('p');
+  subtitulo.className = 'bloqueio-tela__subtitulo';
+  subtitulo.textContent = comBiometria ? 'A aguardar autenticação…' : 'Introduz o teu PIN para continuar';
+
+  const areaFormularioPin = document.createElement('div');
+  areaFormularioPin.className = 'bloqueio-tela__form-pin';
+  areaFormularioPin.hidden = comBiometria;
+
+  const input = document.createElement('input');
+  input.type = 'password';
+  input.inputMode = 'numeric';
+  input.autocomplete = 'off';
+  input.className = 'bloqueio-tela__input';
+  input.maxLength = 8;
+
+  const erro = document.createElement('p');
+  erro.className = 'bloqueio-tela__erro cor-negativo';
+  erro.textContent = 'PIN incorreto. Tenta novamente.';
+
+  const botaoDesbloquear = criarBotao({
+    texto: 'Desbloquear',
+    larguraTotal: true,
+    aoClicar: async () => {
+      const correto = await verificarPin(input.value);
+      if (correto) {
+        aoDesbloquear();
+      } else {
+        erro.classList.add('bloqueio-tela__erro--visivel');
+        wrapper.classList.add('bloqueio-tela--tremer');
+        input.value = '';
+        input.focus();
+        setTimeout(() => wrapper.classList.remove('bloqueio-tela--tremer'), 400);
+      }
+    },
+  });
+
+  input.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Enter') botaoDesbloquear.click();
+  });
+
+  areaFormularioPin.append(input, erro, botaoDesbloquear);
+
+  const linkUsarPin = document.createElement('button');
+  linkUsarPin.type = 'button';
+  linkUsarPin.className = 'bloqueio-tela__link-pin';
+  linkUsarPin.textContent = 'Usar PIN';
+  linkUsarPin.hidden = !comBiometria;
+  linkUsarPin.addEventListener('click', () => {
+    areaFormularioPin.hidden = false;
+    linkUsarPin.hidden = true;
+    subtitulo.textContent = 'Introduz o teu PIN para continuar';
+    input.focus();
+  });
+
+  wrapper.append(emoji, titulo, subtitulo, areaFormularioPin, linkUsarPin);
+  raiz.replaceChildren(wrapper);
+
+  if (comBiometria) {
+    autenticarComBiometria().then((ok) => {
+      if (ok) aoDesbloquear();
+      // Se falhar/for cancelada, o "Usar PIN" já está visível para o
+      // utilizador escolher o caminho alternativo — nunca fica preso.
+    });
+  } else {
+    input.focus();
+  }
+}
+
 async function iniciar() {
   registrarServiceWorker();
 
@@ -174,9 +259,18 @@ async function iniciar() {
 
   if (!onboardingConcluido) {
     navegarPara(ROTAS.ONBOARDING);
-  } else {
-    const perfil = await obterPerfil();
-    aplicarTema(perfil?.tema);
+    aoMudarRota(renderizar);
+    await renderizar();
+    return;
+  }
+
+  const perfil = await obterPerfil();
+  aplicarTema(perfil?.tema);
+
+  const pinAtivo = await pinEstaAtivo();
+  if (pinAtivo) {
+    const comBiometria = await biometriaEstaAtiva();
+    await new Promise((resolve) => renderEcraBloqueio(resolve, comBiometria));
   }
 
   aoMudarRota(renderizar);

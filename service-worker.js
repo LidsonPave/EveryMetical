@@ -10,7 +10,7 @@
  * quando uma alteração de CSS/JS/HTML for lançada).
  */
 
-const CACHE_VERSION = 'everymetical-v14';
+const CACHE_VERSION = 'everymetical-v16';
 
 const ARQUIVOS_ESSENCIAIS = [
   './',
@@ -52,6 +52,8 @@ const ARQUIVOS_ESSENCIAIS = [
   './js/ui/orcamento.js',
   './js/ui/contas.js',
   './js/ui/movimentacoes.js',
+  './js/ui/onboarding.js',
+  './js/ui/perfil.js',
   './js/ui/acoesRapidas.js',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',

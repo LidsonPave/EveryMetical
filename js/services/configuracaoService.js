@@ -159,3 +159,119 @@ export async function trocarPin(pinAtual, novoPin) {
   if (!correto) throw erroValidacao('PIN atual incorreto.');
   return definirPin(novoPin);
 }
+
+// ── biometria (WebAuthn) ────────────────────────────────────────────────
+
+const CHAVE_BIOMETRIA = 'biometria';
+
+function base64urlParaBuffer(base64url) {
+  const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+  const binario = atob(padded);
+  const bytes = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function bufferParaBase64url(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binario = '';
+  for (let i = 0; i < bytes.byteLength; i += 1) binario += String.fromCharCode(bytes[i]);
+  return btoa(binario).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
+ * Verifica se este dispositivo/navegador tem suporte real a autenticação
+ * biométrica de plataforma (impressão digital, reconhecimento facial).
+ * @returns {Promise<boolean>}
+ */
+export async function biometriaEstaDisponivel() {
+  if (!window.PublicKeyCredential) return false;
+  try {
+    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+  } catch (_) {
+    return false;
+  }
+}
+
+export async function biometriaEstaAtiva() {
+  const registo = await obter(CONFIG, CHAVE_BIOMETRIA);
+  return registo?.ativa === true;
+}
+
+/**
+ * Regista a biometria do dispositivo para desbloquear o EveryMetical.
+ * Exige que o PIN já esteja ativo — biometria é sempre um atalho sobre
+ * o PIN, nunca o substitui.
+ */
+export async function registrarBiometria() {
+  const pinAtivo = await pinEstaAtivo();
+  if (!pinAtivo) {
+    throw erroValidacao('Ativa primeiro o PIN antes de configurares a biometria.');
+  }
+
+  const disponivel = await biometriaEstaDisponivel();
+  if (!disponivel) {
+    throw erroValidacao('Este dispositivo não suporta biometria, ou nenhuma foi configurada no telemóvel.');
+  }
+
+  const desafio = crypto.getRandomValues(new Uint8Array(32));
+  const idUtilizador = crypto.getRandomValues(new Uint8Array(16));
+
+  const credencial = await navigator.credentials.create({
+    publicKey: {
+      challenge: desafio,
+      rp: { name: 'EveryMetical' },
+      user: { id: idUtilizador, name: 'utilizador-everymetical', displayName: 'EveryMetical' },
+      pubKeyCredParams: [
+        { type: 'public-key', alg: -7 },
+        { type: 'public-key', alg: -257 },
+      ],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+      timeout: 60000,
+    },
+  });
+
+  if (!credencial) {
+    throw erroValidacao('Não foi possível registar a biometria.');
+  }
+
+  await guardar(CONFIG, {
+    chave: CHAVE_BIOMETRIA,
+    ativa: true,
+    credencialId: bufferParaBase64url(credencial.rawId),
+  });
+
+  return { ativa: true };
+}
+
+export async function desativarBiometria() {
+  await guardar(CONFIG, { chave: CHAVE_BIOMETRIA, ativa: false, credencialId: null });
+  return { ativa: false };
+}
+
+/**
+ * Pede ao dispositivo para autenticar com a biometria já registada.
+ * Nunca lança erro em caso de falha/cancelamento — devolve false, para
+ * o ecrã de bloqueio poder cair de volta no PIN sem travar o utilizador.
+ * @returns {Promise<boolean>}
+ */
+export async function autenticarComBiometria() {
+  const registo = await obter(CONFIG, CHAVE_BIOMETRIA);
+  if (!registo?.ativa || !registo.credencialId) return false;
+
+  try {
+    const desafio = crypto.getRandomValues(new Uint8Array(32));
+    const resultado = await navigator.credentials.get({
+      publicKey: {
+        challenge: desafio,
+        allowCredentials: [{ id: base64urlParaBuffer(registo.credencialId), type: 'public-key' }],
+        userVerification: 'required',
+        timeout: 30000,
+      },
+    });
+    return Boolean(resultado);
+  } catch (_) {
+    return false;
+  }
+}

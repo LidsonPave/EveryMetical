@@ -8,7 +8,7 @@ import { definirPerfilInicial } from '../services/configuracaoService.js';
 import { criarConta } from '../services/contaService.js';
 import { registrarReceita, planejarParaEnvelope, formatarMesReferencia } from '../services/financeiroService.js';
 import { criarEnvelope } from '../services/envelopeService.js';
-import { criarCampoTexto, criarCampoValor, criarGrupoOpcoes } from '../components/input.js';
+import { criarCampoTexto, criarCampoValor } from '../components/input.js';
 import { criarBotao } from '../components/button.js';
 import { mostrarToast } from '../components/toast.js';
 
@@ -61,22 +61,12 @@ function criarDescricao(texto) {
 
 function renderEcra1(container, avancar) {
   const campoNome = criarCampoTexto({ nome: 'nome', rotulo: 'Como te chamas?', opcional: true });
-  const grupoTema = criarGrupoOpcoes({
-    nome: 'tema',
-    rotulo: 'Tema',
-    opcoes: [
-      { valor: 'claro', texto: 'Claro' },
-      { valor: 'escuro', texto: 'Escuro' },
-    ],
-    valorSelecionado: estado.tema,
-  });
 
   const botao = criarBotao({
     texto: 'Continuar',
     larguraTotal: true,
     aoClicar: () => {
       estado.nome = campoNome.input.value.trim();
-      estado.tema = grupoTema.obterValor();
       avancar();
     },
   });
@@ -85,7 +75,6 @@ function renderEcra1(container, avancar) {
     criarIndicadorPassos(),
     criarTitulo('Bem-vindo ao EveryMetical'),
     campoNome.elemento,
-    grupoTema.elemento,
     botao
   );
 }

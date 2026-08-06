@@ -299,3 +299,137 @@
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ── Ecrã Perfil ───────────────────────────────────────────────────────── */
+
+.perfil-secao {
+  margin-bottom: var(--espaco-6);
+}
+
+.perfil-secao__card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.perfil-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--espaco-4);
+  border-bottom: 1px solid var(--cor-borda);
+  color: var(--cor-texto-principal);
+  font-size: var(--tamanho-texto-normal);
+  text-align: left;
+}
+
+.perfil-linha:last-child {
+  border-bottom: none;
+}
+
+.perfil-linha--perigo {
+  color: var(--cor-negativo);
+}
+
+.perfil-linha__seta {
+  color: var(--cor-texto-secundario);
+  font-size: 18px;
+}
+
+/* ── Centralizacao vertical do Onboarding ─────────────────────────────── */
+
+.onboarding-tela {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* ── Ecrã de Bloqueio (PIN/Biometria) ─────────────────────────────────── */
+
+.bloqueio-tela {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: var(--margem-lateral);
+  text-align: center;
+  gap: var(--espaco-2);
+  position: relative;
+  /* Fundo escuro fixo, independente do tema claro/escuro escolhido —
+     ecrã de bloqueio segue a convenção do sistema operativo. */
+  background-color: #0B0D10;
+}
+
+.bloqueio-tela__emoji {
+  font-size: 56px;
+  margin-bottom: var(--espaco-2);
+}
+
+.bloqueio-tela__titulo {
+  font-size: var(--tamanho-titulo-ecra);
+  font-weight: var(--peso-titulo-ecra);
+  color: #F9FAFB;
+}
+
+.bloqueio-tela__subtitulo {
+  font-size: var(--tamanho-texto-secundario);
+  color: #9CA3AF;
+  margin-bottom: var(--espaco-4);
+}
+
+.bloqueio-tela__form-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.bloqueio-tela__input {
+  width: 100%;
+  max-width: 280px;
+  height: var(--altura-campo-formulario);
+  text-align: center;
+  font-size: 24px;
+  letter-spacing: 8px;
+  border: 1px solid #2D333D;
+  border-radius: var(--raio-borda-botao);
+  background-color: #1C2028;
+  color: #F9FAFB;
+  margin-bottom: var(--espaco-4);
+}
+
+.bloqueio-tela__erro {
+  display: none;
+  margin-bottom: var(--espaco-2);
+}
+
+.bloqueio-tela__erro--visivel {
+  display: block;
+}
+
+.bloqueio-tela__link-pin {
+  position: fixed;
+  left: var(--margem-lateral);
+  bottom: var(--espaco-6);
+  color: var(--cor-verde);
+  font-size: var(--tamanho-texto-normal);
+  font-weight: 600;
+  padding: var(--espaco-2);
+}
+
+.bloqueio-tela--tremer {
+  animation: bloqueio-tremer 0.4s ease;
+}
+
+@keyframes bloqueio-tremer {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+.perfil-linha--interruptor {
+  cursor: default;
+}

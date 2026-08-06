@@ -447,3 +447,35 @@
   align-items: center;
   gap: var(--espaco-2);
 }
+
+/* ── Interruptor (toggle switch) ──────────────────────────────────────── */
+
+.interruptor {
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background-color: var(--cor-borda);
+  position: relative;
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.interruptor--ativo {
+  background-color: var(--cor-verde);
+}
+
+.interruptor__bolinha {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #FFFFFF;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.interruptor--ativo .interruptor__bolinha {
+  transform: translateX(20px);
+}

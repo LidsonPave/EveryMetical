@@ -102,3 +102,33 @@ export function criarGrupoOpcoes({ nome, rotulo, opcoes, valorSelecionado }) {
     obterValor: () => fieldset.querySelector('input:checked')?.value ?? null,
   };
 }
+
+/**
+ * Interruptor (toggle switch) — bolinha desliza para a direita/verde
+ * quando ativo, cinza/esquerda quando inativo.
+ *
+ * @param {{ativo: boolean, aoAlternar: (novoValor: boolean) => void}} opcoes
+ * @returns {HTMLButtonElement}
+ */
+export function criarInterruptor({ ativo, aoAlternar }) {
+  let estadoAtual = ativo;
+
+  const botao = document.createElement('button');
+  botao.type = 'button';
+  botao.className = `interruptor ${estadoAtual ? 'interruptor--ativo' : ''}`.trim();
+  botao.setAttribute('role', 'switch');
+  botao.setAttribute('aria-checked', String(estadoAtual));
+
+  const bolinha = document.createElement('span');
+  bolinha.className = 'interruptor__bolinha';
+  botao.append(bolinha);
+
+  botao.addEventListener('click', () => {
+    estadoAtual = !estadoAtual;
+    botao.classList.toggle('interruptor--ativo', estadoAtual);
+    botao.setAttribute('aria-checked', String(estadoAtual));
+    aoAlternar(estadoAtual);
+  });
+
+  return botao;
+}
